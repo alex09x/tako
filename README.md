@@ -61,6 +61,20 @@ A native macOS terminal with a permanent session sidebar and a canvas for tiled 
 
 ---
 
+## Platform Notes
+
+### macOS
+
+Tako is a full local terminal on macOS. It runs shells and terminal jobs on-device, integrates with macOS input and windowing behavior, and uses a PTY-backed execution model.
+
+### iOS
+
+Tako on iOS is not a standalone local terminal environment. The iOS app is designed around SSH sessions to a remote host because iOS does not allow the local shell execution model used by the macOS app. If you are expecting an iPhone or iPad app that runs a local shell on-device, that is not what this project provides.
+
+The iOS surface is a terminal client for remote access.
+
+---
+
 ## Desktop Navigation
 
 The left sidebar lists workspaces and sessions and stays open. Its search button opens the session filter; Escape clears and closes the filter. <kbd>Cmd</kbd> + <kbd>T</kbd> creates a session. Inside a session, <kbd>Cmd</kbd> + <kbd>D</kbd> or <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> splits the current terminal: the new one joins the session grid beside it (right or below). To take a terminal out of the grid, use **Float Terminal**, a button in its header and an item of the header's right-click menu; a floating terminal moves freely above the grid (drag its header to move it, its edges or corners to resize it), and **Return to Grid** puts it back.
