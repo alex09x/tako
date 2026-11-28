@@ -100,10 +100,19 @@ extension MotionFrame {
     }
 
     func centroid(in rect: CGRect? = nil, where keep: (CGPoint) -> Bool = { _ in true }, _ weight: PixelWeight) -> CGPoint? {
+        massAndCentroid(in: rect, where: keep, weight).centroid
+    }
+
+    /// `mass` and `centroid` from one pass over the pixels, for a test that
+    /// wants both of every frame.
+    func massAndCentroid(in rect: CGRect? = nil, where keep: (CGPoint) -> Bool = { _ in true },
+                         _ weight: PixelWeight) -> (mass: CGFloat, centroid: CGPoint?) {
         let hits = weighed(in: rect, where: keep, weight)
         let total = hits.reduce(0) { $0 + $1.w }
-        guard total > 0 else { return nil }
-        return CGPoint(x: hits.reduce(0) { $0 + $1.p.x * $1.w } / total, y: hits.reduce(0) { $0 + $1.p.y * $1.w } / total)
+        let mass = total / (pixelScale * pixelScale)
+        guard total > 0 else { return (mass, nil) }
+        return (mass, CGPoint(x: hits.reduce(0) { $0 + $1.p.x * $1.w } / total,
+                              y: hits.reduce(0) { $0 + $1.p.y * $1.w } / total))
     }
 
     /// The direction of the weight around `centre`, in degrees, counter-

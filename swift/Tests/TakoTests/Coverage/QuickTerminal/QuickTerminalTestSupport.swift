@@ -111,11 +111,17 @@ enum QTTestSupport {
 
     /// Animates a controller back out (if visible) and orders its window out,
     /// so tests don't leak visible windows into later tests.
+    ///
+    /// The window never becomes invisible by itself here: that happens in the
+    /// completion handler the dead main-queue hop never runs (see
+    /// `simulateDeferredAnimateOutCompletion`). Waiting for `!isVisible` sat
+    /// out its whole timeout in every test; waiting for the animation's end
+    /// state, as that helper does, takes as long as the animation.
     @MainActor
     static func tearDown(_ controller: QuickTerminalController, _ window: NSWindow) {
         if controller.visible {
             controller.animateOut()
-            waitUntil(timeout: 3) { !window.isVisible }
+            simulateDeferredAnimateOutCompletion(controller: controller, window: window)
         }
         window.orderOut(nil)
     }

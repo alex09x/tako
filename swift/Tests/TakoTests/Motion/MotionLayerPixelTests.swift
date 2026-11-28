@@ -282,8 +282,8 @@ struct MotionLayerPixelTests {
         // faint sliver of the next band at the left edge late in the run;
         // a band is a frame with a quarter of the peak's green or more.)
         let samples = stride(from: 0.0, through: MotionSpec.glintDuration, by: 0.04).map { t -> (m: CGFloat, x: CGFloat?) in
-            let frame = scene.at(t)
-            return (frame.mass(where: away, Weights.green), frame.centroid(where: away, Weights.green)?.x)
+            let measured = scene.at(t).massAndCentroid(where: away, Weights.green)
+            return (measured.mass, measured.centroid?.x)
         }
         let peak = samples.map(\.m).max() ?? 0
         let xs = samples.filter { $0.m > peak / 4 }.compactMap(\.x)
