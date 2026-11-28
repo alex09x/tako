@@ -218,9 +218,11 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        # Put long stages and native shards first rather than queueing all
-        # shards after the original ten stages. Ordering is a scheduling
-        # hint; the concurrency bound and complete accounting stay fixed.
+        # Longest first, by the job times of run 46196611848: with at most
+        # five macOS jobs at once, a long stage started last sets the wall
+        # time (swift-tests started at minute 37 when it was listed after
+        # the shards). Ordering is a scheduling hint; the concurrency bound
+        # and complete accounting stay fixed.
         # The UI, persistence and e2e sets are sharded by measured time
         # (scripts/uitest_shards.py, scripts/e2e_shards.py); each shard
         # checks that it ran exactly what it was dealt.
@@ -228,12 +230,7 @@ jobs:
         # ui-build alone.
         include:
           - stage: ios-simtest
-          - stage: persist-e2e-tests
-            shard: 1
-            shards: 2
-          - stage: persist-e2e-tests
-            shard: 2
-            shards: 2
+          - stage: swift-tests
           - stage: macapp-e2e-shard
             shard: 1
             shards: 4
@@ -246,7 +243,12 @@ jobs:
           - stage: macapp-e2e-shard
             shard: 4
             shards: 4
-          - stage: swift-tests
+          - stage: persist-e2e-tests
+            shard: 1
+            shards: 2
+          - stage: persist-e2e-tests
+            shard: 2
+            shards: 2
           - stage: ios-unit-tests
           - stage: macapp-tests
           - stage: cli-tests
