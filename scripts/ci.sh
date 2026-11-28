@@ -16,7 +16,8 @@
 #
 # Test-only stages (no coverage or clippy gate): cli-tests,
 # python-tests, swift-tests, macapp-tests, prebuilt-build (one shared app build;
-# TAKO_PREBUILT_DIR makes macapp-, macapp-e2e- and persist-e2e-tests use it), ios-unit-tests, macos-ui-tests,
+# TAKO_PREBUILT_DIR makes macapp-, macapp-e2e- and persist-e2e-tests use it), ios-unit-tests,
+# macos-ui-build (the UI runner and host once; TAKO_UI_PRODUCTS makes macos-ui-tests run them), macos-ui-tests,
 # macapp-e2e-tests, persist-e2e-tests, ios-simtest. They retain full
 # logs under target/ci-logs, reject empty runs, and show hardware skips.
 # They do not replace the full LAN gates or produce release artifacts.
@@ -290,6 +291,38 @@ sys.exit("FAIL: no available iPhone simulator")
             ci_require "$stage" 'Test Case .* passed'
             ci_require "$stage" '\*\* TEST SUCCEEDED \*\*'
             ;;
+        macos-ui-build)
+            # The UI test runner and its host built once, for the shards of
+            # macos-ui-tests to run without building (TAKO_UI_PRODUCTS).
+            export TAKO_WITH_ZMX=1
+            export TAKO_BUNDLE_ID=com.tako-core.terminal.uitest
+            export TAKO_APP_DIR=target/macapp-uitest
+            ui_derived="$(python3 scripts/app_locations.py dir ci-uitest-derived)"
+            python3 scripts/app_locations.py check-app "$ui_derived"
+            rm -rf "$ui_derived/Build/Products"
+            ci_logged "$stage" xcodebuild build-for-testing \
+                -project macos_uitests/TakoUITests.xcodeproj -scheme TakoUITests-Run \
+                -destination platform=macOS -jobs 2 -derivedDataPath "$ui_derived"
+            if grep -q 'placeholder host app was kept' "target/ci-logs/$stage.log"; then
+                echo 'FAIL: Xcode kept the placeholder host app' >&2
+                exit 1
+            fi
+            ci_require "$stage" '\*\* TEST BUILD SUCCEEDED \*\*'
+            # The products only (the runner, its xctestrun and the host copied
+            # in as TakoCore.app), relative to DerivedData: a shard unpacks
+            # them into its own. Intermediates stay behind. Exactly one
+            # xctestrun, so a stale one from another scheme is never shipped.
+            runs=()
+            for f in "$ui_derived"/Build/Products/*.xctestrun; do [ -f "$f" ] && runs+=("$f"); done
+            [ ${#runs[@]} -eq 1 ] || { echo "FAIL: the UI build left ${#runs[@]} xctestrun files, not one" >&2; exit 1; }
+            # The commit they were built from travels with them (a mirror
+            # without .git names it in TAKO_EXPECTED_SOURCE_SHA).
+            built_from=${TAKO_EXPECTED_SOURCE_SHA:-$(git rev-parse HEAD 2>/dev/null || true)}
+            [ -n "$built_from" ] || { echo 'FAIL: the source commit is unknown; set TAKO_EXPECTED_SOURCE_SHA' >&2; exit 2; }
+            printf '%s\n' "$built_from" > "$ui_derived/Build/Products/tako-source-commit"
+            tar -C "$ui_derived" -cf target/ui-products.tar Build/Products
+            ls -l target/ui-products.tar
+            ;;
         macos-ui-tests)
             python3 scripts/app_locations.py check-source "$stage"
             export TAKO_WITH_ZMX=1
@@ -305,10 +338,6 @@ sys.exit("FAIL: no available iPhone simulator")
                 echo 'FAIL: enabling Automation Mode requires authentication; no XCUITest executed' >&2
                 exit 3
             fi
-            # The host and runner run from DerivedData: an explicit one, checked,
-            # never Xcode's default, which a user setting or link may put on a volume.
-            ui_derived="$(python3 scripts/app_locations.py dir ci-uitest-derived)"
-            python3 scripts/app_locations.py check-app "$ui_derived"
             result_dir=$(mktemp -d target/ci-ui.XXXXXX)
             # One shard (TAKO_UI_SHARD=I/N) of the test classes
             # (scripts/uitest_shards.py), or all of them when unset.
@@ -323,18 +352,44 @@ sys.exit("FAIL: no available iPhone simulator")
                 [ ${#only[@]} -gt 0 ] || { echo "FAIL: UI shard $TAKO_UI_SHARD has no classes" >&2; exit 2; }
                 echo "== UI shard $TAKO_UI_SHARD: ${#only[@]} classes"
             fi
+            # What xcodebuild runs: the scheme, built here, or with
+            # TAKO_UI_PRODUCTS (macos-ui-build's archive of this commit) that
+            # archive's own xctestrun, unpacked where this run alone uses it
+            # and removed when the stage ends. Either way the host and runner
+            # run from a DerivedData that is checked, never Xcode's default,
+            # which a user setting or link may put on a volume.
+            if [ -n "${TAKO_UI_PRODUCTS:-}" ]; then
+                [ -f "$TAKO_UI_PRODUCTS" ] || { echo "FAIL: no UI products at $TAKO_UI_PRODUCTS" >&2; exit 2; }
+                ui_derived=$(mktemp -d "$PWD/target/ci-ui-products.XXXXXX")
+                trap 'rm -rf "$ui_derived"' EXIT
+                python3 scripts/app_locations.py check-app "$ui_derived"
+                tar -C "$ui_derived" -xf "$TAKO_UI_PRODUCTS"
+                built_from=$(cat "$ui_derived/Build/Products/tako-source-commit" 2>/dev/null || true)
+                here=${TAKO_EXPECTED_SOURCE_SHA:-$(git rev-parse HEAD 2>/dev/null || true)}
+                [ -n "$here" ] && [ "$built_from" = "$here" ] \
+                    || { echo "FAIL: the UI products were built from ${built_from:-an unknown commit}, not ${here:-an unknown one}" >&2; exit 2; }
+                xctestrun=()
+                for f in "$ui_derived"/Build/Products/*.xctestrun; do [ -f "$f" ] && xctestrun+=("$f"); done
+                [ ${#xctestrun[@]} -eq 1 ] || { echo "FAIL: the UI products hold ${#xctestrun[@]} xctestrun files, not one" >&2; exit 2; }
+                run=(test-without-building -xctestrun "${xctestrun[0]}")
+                succeeded='\*\* TEST EXECUTE SUCCEEDED \*\*'
+            else
+                ui_derived="$(python3 scripts/app_locations.py dir ci-uitest-derived)"
+                python3 scripts/app_locations.py check-app "$ui_derived"
+                run=(test -project macos_uitests/TakoUITests.xcodeproj -scheme TakoUITests-Run -jobs 2)
+                succeeded='\*\* TEST SUCCEEDED \*\*'
+            fi
             ci_logged "$stage" python3 scripts/gui_lock.py -- \
                 python3 scripts/ci-swift-watchdog.py \
-                --diagnostics-dir target/ci-logs/mac-ui-stall -- xcodebuild test \
-                -project macos_uitests/TakoUITests.xcodeproj -scheme TakoUITests-Run \
-                -destination platform=macOS -jobs 2 -parallel-testing-enabled NO \
+                --diagnostics-dir target/ci-logs/mac-ui-stall -- xcodebuild "${run[@]}" \
+                -destination platform=macOS -parallel-testing-enabled NO \
                 -derivedDataPath "$ui_derived" -resultBundlePath "$result_dir/tests.xcresult" ${only[@]+"${only[@]}"}
             if grep -q 'placeholder host app was kept' "target/ci-logs/$stage.log"; then
                 echo 'FAIL: Xcode kept the placeholder host app' >&2
                 exit 1
             fi
             ci_require "$stage" '^Test Case .* passed'
-            ci_require "$stage" '\*\* TEST SUCCEEDED \*\*'
+            ci_require "$stage" "$succeeded"
             if [ -n "${TAKO_UI_SHARD:-}" ]; then
                 ci_logged "$stage-check" python3 scripts/uitest_shards.py check --shard "$TAKO_UI_SHARD" \
                     --log "target/ci-logs/$stage.log"
@@ -347,7 +402,7 @@ script=$'set -euo pipefail\n'
 script+="$(declare -f ci_logged ci_require ci_app_build ci_simulator_name ci_test_stage)"
 for stage in "${stages[@]}"; do
     case "$stage" in
-        prebuilt-build|macapp-e2e-shard|cli-tests|python-tests|swift-tests|macapp-tests|ios-unit-tests|macos-ui-tests|macapp-e2e-tests|persist-e2e-tests|ios-simtest)
+        prebuilt-build|macapp-e2e-shard|cli-tests|python-tests|swift-tests|macapp-tests|ios-unit-tests|macos-ui-build|macos-ui-tests|macapp-e2e-tests|persist-e2e-tests|ios-simtest)
             script+=$'\n'
             script+="ci_test_stage $stage" ;;
         cli) script+="

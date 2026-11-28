@@ -126,6 +126,85 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  ui-build:
+    # The macOS UI test runner and its host, built once beside the shared
+    # build; each macos-ui-tests shard runs them without building.
+    if: ${{ github.event.repository.visibility == 'public' && github.event.repository.private == false }}
+    name: UI test build (macOS arm64)
+    runs-on: macos-26
+    timeout-minutes: 60
+    outputs:
+      source_sha: ${{ steps.identity.outputs.source_sha }}
+      artifact_name: ${{ steps.identity.outputs.artifact_name }}
+    env:
+      CARGO_BUILD_JOBS: "2"
+      PROD_CODE_LOCAL: "1"
+      TAKO_CODESIGN_IDENTITY: "-"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      MITTS_NO_SOURCE_FALLBACK: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.source_ref || github.sha }}
+          persist-credentials: false
+
+      - name: Freeze the resolved source identity
+        id: identity
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+          source_sha=$(git rev-parse HEAD)
+          if [ -z "$SOURCE_REF" ]; then test "$source_sha" = "$EVENT_SHA"; fi
+          printf 'source_sha=%s\n' "$source_sha" >> "$GITHUB_OUTPUT"
+          printf 'artifact_name=ui-test-build-%s-%s\n' "$source_sha" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          xcodebuild -version
+
+      - name: Bootstrap latest stable Mitts
+        run: |
+          set -euo pipefail
+          curl -fsSL https://mittsbuild.com/install.sh -o "$RUNNER_TEMP/mitts-install.sh"
+          sh -n "$RUNNER_TEMP/mitts-install.sh"
+          env -u MITTS_VERSION MITTS_INSTALL_ROOT="$HOME/.local" sh "$RUNNER_TEMP/mitts-install.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          mitts --version
+
+      - name: Prepare Metal compiler
+        run: |
+          set -euo pipefail
+          if ! xcrun --sdk macosx metal -v >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          xcrun --sdk macosx metal --version
+
+      - name: Build the UI test runner and its host
+        run: ./scripts/ci.sh --local macos-ui-build
+
+      - name: Retain the UI test build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.identity.outputs.artifact_name }}
+          path: target/ui-products.tar
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Retain build diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-test-build-results-${{ github.run_attempt }}
+          path: target/ci-logs/
+          if-no-files-found: warn
+          retention-days: 14
+
   tests:
     # Standard public-repository arm64 runners only; no LAN or signing keys.
     # A failed native producer must not suppress the independent CLI,
@@ -145,16 +224,9 @@ jobs:
         # The UI, persistence and e2e sets are sharded by measured time
         # (scripts/uitest_shards.py, scripts/e2e_shards.py); each shard
         # checks that it ran exactly what it was dealt.
+        # The macOS UI shards are their own job (ui-tests), released by
+        # ui-build alone.
         include:
-          - stage: macos-ui-tests
-            shard: 1
-            shards: 3
-          - stage: macos-ui-tests
-            shard: 2
-            shards: 3
-          - stage: macos-ui-tests
-            shard: 3
-            shards: 3
           - stage: ios-simtest
           - stage: persist-e2e-tests
             shard: 1
@@ -188,7 +260,6 @@ jobs:
       MITTS_NO_SOURCE_FALLBACK: "1"
       TAKO_EXPECTED_SOURCE_SHA: ${{ needs.prebuilt.outputs.source_sha }}
       TAKO_E2E_SHARD: ${{ matrix.stage == 'macapp-e2e-shard' && format('{0}/{1}', matrix.shard, matrix.shards) || '' }}
-      TAKO_UI_SHARD: ${{ matrix.stage == 'macos-ui-tests' && format('{0}/{1}', matrix.shard, matrix.shards) || '' }}
       TAKO_PERSIST_SHARD: ${{ matrix.stage == 'persist-e2e-tests' && format('{0}/{1}', matrix.shard, matrix.shards) || '' }}
     defaults:
       run:
@@ -391,3 +462,104 @@ jobs:
             target/simtest/walkthrough-summary.json
             target/simtest/walkthrough-status.json
             target/simtest/walkthrough-screenshots/
+
+  ui-tests:
+    # The macOS UI test classes in three shards (scripts/uitest_shards.py),
+    # each running ui-build's runner and host without building them.
+    # Entered even when ui-build failed, so each shard fails as a check of
+    # its own (a skipped check would not block a merge); its first step
+    # refuses to go on without ui-build's products of this commit.
+    if: ${{ !cancelled() && github.event.repository.visibility == 'public' && github.event.repository.private == false }}
+    needs: ui-build
+    name: macos-ui-tests ${{ matrix.shard }}/3 (macOS arm64)
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      TAKO_CODESIGN_IDENTITY: "-"
+      TAKO_UI_SHARD: ${{ matrix.shard }}/3
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.ui-build.outputs.source_sha || inputs.source_ref || github.sha }}
+          persist-credentials: false
+
+      - name: Require the UI test build of this commit
+        env:
+          UI_RESULT: ${{ needs.ui-build.result }}
+          UI_SOURCE: ${{ needs.ui-build.outputs.source_sha }}
+          UI_ARTIFACT: ${{ needs.ui-build.outputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+          xcodebuild -version
+          if [ "$UI_RESULT" != success ] || [ -z "$UI_ARTIFACT" ] || [ "$UI_SOURCE" != "$(git rev-parse HEAD)" ]; then
+            echo 'FAIL: the UI test build did not succeed for this commit; no UI test was launched' >&2
+            exit 1
+          fi
+
+      - name: Download the UI test build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.ui-build.outputs.artifact_name }}
+          path: target/ui-build-download
+
+      - name: Inspect macOS UI automation
+        run: |
+          set -euo pipefail
+          sudo /usr/sbin/DevToolsSecurity --enable
+          /usr/bin/automationmodetool
+          printf 'TAKO_UI_PRODUCTS=%s/target/ui-build-download/ui-products.tar\n' "$PWD" >> "$GITHUB_ENV"
+
+      - name: Run the UI test shard
+        run: ./scripts/ci.sh --local macos-ui-tests
+
+      - name: Report native crash diagnostics on failure
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          reports = Path.home() / 'Library/Logs/DiagnosticReports'
+          for path in sorted(reports.glob('*.ips')):
+              if not any(name in path.name.lower() for name in ('tako', 'xctest')):
+                  continue
+              try:
+                  text = path.read_text()
+                  decoder = json.JSONDecoder()
+                  report, end = decoder.raw_decode(text)
+                  if text[end:].strip():
+                      report, _ = decoder.raw_decode(text[end:].lstrip())
+                  print('Crash report:', path.name)
+                  for key in ('procName', 'exception', 'termination', 'asi'):
+                      print(key, json.dumps(report.get(key))[:3000])
+                  images = report.get('usedImages', [])
+                  for thread in report.get('threads', []):
+                      if thread.get('triggered'):
+                          for frame in thread.get('frames', [])[:30]:
+                              index = frame.get('imageIndex', -1)
+                              name = images[index].get('name') if 0 <= index < len(images) else '?'
+                              print(name, frame.get('symbol', '?'), frame.get('symbolLocation', ''))
+              except (ValueError, OSError, TypeError) as error:
+                  print('Could not decode', path.name, type(error).__name__)
+          PY
+
+      - name: Retain stage logs and UI test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-ui-tests-${{ matrix.shard }}-results-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            target/ci-logs/
+            target/ci-ui.*/
+            target/uitest-shard.txt
