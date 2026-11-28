@@ -213,19 +213,40 @@ PY
             export TAKO_TEST_OLD_ZMX
             # All isolated persistence scenarios in the driver registry,
             # including the newer recovery, grouping and appearance cases.
-            ci_logged "$stage" ./scripts/e2e-persist.sh \
-                persist-live persist-gone persist-close persist-cancel \
-                persist-close-asks persist-close-quit persist-second-owner persist-reflow \
-                persist-workspaces persist-missing-layout persist-damaged-record \
-                persist-damaged-placeholder persist-lost-workspaces persist-workspace-archive \
-                persist-crash persist-screen-archive persist-layout-archive persist-legacy-upgrade \
-                persist-name-collision persist-agent-conversation persist-sidebar-workspace-move \
-                persist-partial-group persist-empty-workspace-group persist-task-workspace-group \
-                persist-intentional-windows persist-assign-selected persist-inactive-recovery-group \
-                persist-cross-window-workspace-move persist-legacy-window-choice \
-                persist-legacy-workspace-choice persist-sidebar-long-list persist-scoped-appearance
+            persist=(persist-live persist-gone persist-close persist-cancel
+                persist-close-asks persist-close-quit persist-second-owner persist-reflow
+                persist-workspaces persist-missing-layout persist-damaged-record
+                persist-damaged-placeholder persist-lost-workspaces persist-workspace-archive
+                persist-crash persist-screen-archive persist-layout-archive persist-legacy-upgrade
+                persist-name-collision persist-agent-conversation persist-sidebar-workspace-move
+                persist-partial-group persist-empty-workspace-group persist-task-workspace-group
+                persist-intentional-windows persist-assign-selected persist-inactive-recovery-group
+                persist-cross-window-workspace-move persist-legacy-window-choice
+                persist-legacy-workspace-choice persist-sidebar-long-list persist-scoped-appearance)
+            # One shard (TAKO_PERSIST_SHARD=I/N) of them, dealt by
+            # scripts/e2e/persist-durations.json, or all when unset.
+            if [ -n "${TAKO_PERSIST_SHARD:-}" ]; then
+                [[ "$TAKO_PERSIST_SHARD" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || { echo 'FAIL: TAKO_PERSIST_SHARD must be I/N' >&2; exit 2; }
+                mkdir -p target/ci-logs
+                printf 'default %s\n' "${persist[@]}" > target/persist-registry.txt
+                python3 scripts/e2e_shards.py plan --list target/persist-registry.txt \
+                    --durations scripts/e2e/persist-durations.json --shards "${TAKO_PERSIST_SHARD#*/}" \
+                    | tee target/ci-logs/$stage-plan.log
+                python3 scripts/e2e_shards.py assign --list target/persist-registry.txt \
+                    --durations scripts/e2e/persist-durations.json --shard "$TAKO_PERSIST_SHARD" > target/persist-shard.txt
+                persist=()
+                while IFS= read -r name; do [ -n "$name" ] && persist+=("$name"); done < target/persist-shard.txt
+                [ ${#persist[@]} -gt 0 ] || { echo "FAIL: persist shard $TAKO_PERSIST_SHARD has no scenarios" >&2; exit 2; }
+                echo "== persist shard $TAKO_PERSIST_SHARD: ${#persist[@]} scenarios: ${persist[*]}"
+            fi
+            ci_logged "$stage" ./scripts/e2e-persist.sh "${persist[@]}"
             ci_require "$stage" '^ok +persist-'
             ci_require "$stage" '^tako e2e: ok$'
+            if [ -n "${TAKO_PERSIST_SHARD:-}" ]; then
+                ci_logged "$stage-check" python3 scripts/e2e_shards.py check --list target/persist-registry.txt \
+                    --durations scripts/e2e/persist-durations.json --shard "$TAKO_PERSIST_SHARD" \
+                    --log "target/ci-logs/$stage.log"
+            fi
             ;;
         ios-simtest)
             python3 scripts/app_locations.py check-source "$stage"
@@ -291,18 +312,35 @@ sys.exit("FAIL: no available iPhone simulator")
             ui_derived="$(python3 scripts/app_locations.py dir ci-uitest-derived)"
             python3 scripts/app_locations.py check-app "$ui_derived"
             result_dir=$(mktemp -d target/ci-ui.XXXXXX)
+            # One shard (TAKO_UI_SHARD=I/N) of the test classes
+            # (scripts/uitest_shards.py), or all of them when unset.
+            only=()
+            if [ -n "${TAKO_UI_SHARD:-}" ]; then
+                [[ "$TAKO_UI_SHARD" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || { echo 'FAIL: TAKO_UI_SHARD must be I/N' >&2; exit 2; }
+                mkdir -p target/ci-logs
+                python3 scripts/uitest_shards.py plan --shards "${TAKO_UI_SHARD#*/}" | tee target/ci-logs/$stage-plan.log
+                python3 scripts/uitest_shards.py assign --shard "$TAKO_UI_SHARD" > target/uitest-shard.txt
+                while IFS= read -r arg; do [ -n "$arg" ] && only+=("$arg"); done < target/uitest-shard.txt
+                # No -only-testing arguments would run every class.
+                [ ${#only[@]} -gt 0 ] || { echo "FAIL: UI shard $TAKO_UI_SHARD has no classes" >&2; exit 2; }
+                echo "== UI shard $TAKO_UI_SHARD: ${#only[@]} classes"
+            fi
             ci_logged "$stage" python3 scripts/gui_lock.py -- \
                 python3 scripts/ci-swift-watchdog.py \
                 --diagnostics-dir target/ci-logs/mac-ui-stall -- xcodebuild test \
                 -project macos_uitests/TakoUITests.xcodeproj -scheme TakoUITests-Run \
                 -destination platform=macOS -jobs 2 -parallel-testing-enabled NO \
-                -derivedDataPath "$ui_derived" -resultBundlePath "$result_dir/tests.xcresult"
+                -derivedDataPath "$ui_derived" -resultBundlePath "$result_dir/tests.xcresult" ${only[@]+"${only[@]}"}
             if grep -q 'placeholder host app was kept' "target/ci-logs/$stage.log"; then
                 echo 'FAIL: Xcode kept the placeholder host app' >&2
                 exit 1
             fi
             ci_require "$stage" '^Test Case .* passed'
             ci_require "$stage" '\*\* TEST SUCCEEDED \*\*'
+            if [ -n "${TAKO_UI_SHARD:-}" ]; then
+                ci_logged "$stage-check" python3 scripts/uitest_shards.py check --shard "$TAKO_UI_SHARD" \
+                    --log "target/ci-logs/$stage.log"
+            fi
             ;;
     esac
 }

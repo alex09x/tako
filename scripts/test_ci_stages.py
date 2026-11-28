@@ -28,6 +28,17 @@ STUBS = {
     "prebuilt.py": STUB_PY + 'print("prebuilt: installed stand-in")\n',
     "build-macapp.py": STUB_PY + 'print("built stand-in")\n',
     "selftest-macapp.sh": '#!/bin/bash\necho "selftest-macapp.sh $*" >> target/calls.log\necho "macapp self-test: ok"\n',
+    "session_runtime.py": STUB_PY + 'print("/tmp/legacy-runtime")\n',
+    # The persistence runner stand-in prints a result for each scenario it
+    # is given, except the one named by STUB_SKIP.
+    "e2e-persist.sh": """#!/bin/bash
+echo "e2e-persist.sh $*" >> target/calls.log
+for n in "$@"; do
+    [ "$n" = "${STUB_SKIP:-}" ] && continue
+    echo "ok    $n"; echo "[result] $n ok"
+done
+echo "tako e2e: ok"
+""",
     # The runner stand-in: --compile-only leaves a target/tako-e2e that lists
     # REGISTRY; a run prints a full-name result for each scenario it is given,
     # except the one named by STUB_SKIP.
@@ -64,6 +75,7 @@ class CiStageTests(unittest.TestCase):
         # ci_logged runs the real console/log wrapper around each stand-in.
         shutil.copy(os.path.join(HERE, "ci_log.py"), os.path.join(self.dir, "scripts"))
         shutil.copy(os.path.join(HERE, "e2e", "durations.json"), os.path.join(self.dir, "scripts", "e2e"))
+        shutil.copy(os.path.join(HERE, "e2e", "persist-durations.json"), os.path.join(self.dir, "scripts", "e2e"))
 
     def generated(self, stage: str) -> str:
         env = {**os.environ, "TAKO_CI_PRINT_SCRIPT": "1"}
@@ -141,6 +153,30 @@ class CiStageTests(unittest.TestCase):
         r, calls = self.run_stage("macapp-e2e-shard", TAKO_E2E_SHARD="2")
         self.assertEqual(r.returncode, 2)
         self.assertEqual(calls, [])
+
+    def persist_runs(self, calls):
+        return [c.split()[1:] for c in calls if c.startswith("e2e-persist.sh")]
+
+    def test_persist_shards_run_every_scenario_once_between_them(self):
+        unsharded = None
+        r, calls = self.run_stage("persist-e2e-tests")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        [unsharded] = self.persist_runs(calls)
+        self.assertEqual(len(unsharded), 32)
+        seen = []
+        for i in (1, 2):
+            os.remove(os.path.join(self.dir, "target", "calls.log"))
+            r, calls = self.run_stage("persist-e2e-tests", TAKO_PERSIST_SHARD=f"{i}/2")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            [names] = self.persist_runs(calls)
+            self.assertTrue(names)
+            seen += names
+        self.assertEqual(sorted(seen), sorted(unsharded))
+
+    def test_a_persist_scenario_that_never_finished_fails_its_shard(self):
+        r, calls = self.run_stage("persist-e2e-tests", TAKO_PERSIST_SHARD="1/1", STUB_SKIP="persist-gone")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("persist-gone: never finished", r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

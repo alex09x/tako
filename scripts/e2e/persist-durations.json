@@ -1,0 +1,133 @@
+{
+  "source": "hosted CI run 46107934828 (a697e776), persist-e2e-tests log: each scenario's [timing] total",
+  "scenarios": {
+    "persist-agent-conversation": {
+      "seconds": 22.718,
+      "status": "ok"
+    },
+    "persist-assign-selected": {
+      "seconds": 31.529,
+      "status": "ok"
+    },
+    "persist-cancel": {
+      "seconds": 28.917,
+      "status": "ok"
+    },
+    "persist-close": {
+      "seconds": 35.091,
+      "status": "ok"
+    },
+    "persist-close-asks": {
+      "seconds": 42.959,
+      "status": "ok"
+    },
+    "persist-close-quit": {
+      "seconds": 29.122,
+      "status": "ok"
+    },
+    "persist-crash": {
+      "seconds": 39.853,
+      "status": "ok"
+    },
+    "persist-cross-window-workspace-move": {
+      "seconds": 17.312,
+      "status": "ok"
+    },
+    "persist-damaged-placeholder": {
+      "seconds": 41.448,
+      "status": "ok"
+    },
+    "persist-damaged-record": {
+      "seconds": 41.311,
+      "status": "ok"
+    },
+    "persist-empty-workspace-group": {
+      "seconds": 31.152,
+      "status": "ok"
+    },
+    "persist-gone": {
+      "seconds": 36.089,
+      "status": "ok"
+    },
+    "persist-inactive-recovery-group": {
+      "seconds": 34.049,
+      "status": "ok"
+    },
+    "persist-intentional-windows": {
+      "seconds": 33.397,
+      "status": "ok"
+    },
+    "persist-layout-archive": {
+      "seconds": 16.614,
+      "status": "ok"
+    },
+    "persist-legacy-upgrade": {
+      "seconds": 32.767,
+      "status": "ok"
+    },
+    "persist-legacy-window-choice": {
+      "seconds": 34.887,
+      "status": "ok"
+    },
+    "persist-legacy-workspace-choice": {
+      "seconds": 28.105,
+      "status": "ok"
+    },
+    "persist-live": {
+      "seconds": 43.466,
+      "status": "ok"
+    },
+    "persist-lost-workspaces": {
+      "seconds": 59.116,
+      "status": "ok"
+    },
+    "persist-missing-layout": {
+      "seconds": 52.713,
+      "status": "ok"
+    },
+    "persist-name-collision": {
+      "seconds": 45.889,
+      "status": "ok"
+    },
+    "persist-partial-group": {
+      "seconds": 33.375,
+      "status": "ok"
+    },
+    "persist-reflow": {
+      "seconds": 68.281,
+      "status": "ok"
+    },
+    "persist-scoped-appearance": {
+      "seconds": 68.461,
+      "status": "ok"
+    },
+    "persist-screen-archive": {
+      "seconds": 50.98,
+      "status": "ok"
+    },
+    "persist-second-owner": {
+      "seconds": 43.013,
+      "status": "ok"
+    },
+    "persist-sidebar-long-list": {
+      "seconds": 27.514,
+      "status": "ok"
+    },
+    "persist-sidebar-workspace-move": {
+      "seconds": 35.232,
+      "status": "ok"
+    },
+    "persist-task-workspace-group": {
+      "seconds": 17.807,
+      "status": "ok"
+    },
+    "persist-workspace-archive": {
+      "seconds": 18.363,
+      "status": "ok"
+    },
+    "persist-workspaces": {
+      "seconds": 57.401,
+      "status": "ok"
+    }
+  }
+}

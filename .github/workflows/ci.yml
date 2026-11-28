@@ -132,7 +132,7 @@ jobs:
     # Python, Swift and iOS results. Native consumers fail closed below.
     if: ${{ !cancelled() && github.event.repository.visibility == 'public' && github.event.repository.private == false }}
     needs: prebuilt
-    name: ${{ matrix.stage }} ${{ matrix.shard && format('{0}/4', matrix.shard) || '' }} (macOS arm64)
+    name: ${{ matrix.stage }} ${{ matrix.shard && format('{0}/{1}', matrix.shard, matrix.shards) || '' }} (macOS arm64)
     runs-on: macos-26
     timeout-minutes: ${{ matrix.stage == 'persist-e2e-tests' && 180 || 120 }}
     strategy:
@@ -142,19 +142,39 @@ jobs:
         # Put long stages and native shards first rather than queueing all
         # shards after the original ten stages. Ordering is a scheduling
         # hint; the concurrency bound and complete accounting stay fixed.
+        # The UI, persistence and e2e sets are sharded by measured time
+        # (scripts/uitest_shards.py, scripts/e2e_shards.py); each shard
+        # checks that it ran exactly what it was dealt.
         include:
-          - stage: persist-e2e-tests
+          - stage: macos-ui-tests
+            shard: 1
+            shards: 3
+          - stage: macos-ui-tests
+            shard: 2
+            shards: 3
+          - stage: macos-ui-tests
+            shard: 3
+            shards: 3
           - stage: ios-simtest
+          - stage: persist-e2e-tests
+            shard: 1
+            shards: 2
+          - stage: persist-e2e-tests
+            shard: 2
+            shards: 2
           - stage: macapp-e2e-shard
             shard: 1
+            shards: 4
           - stage: macapp-e2e-shard
             shard: 2
+            shards: 4
           - stage: macapp-e2e-shard
             shard: 3
+            shards: 4
           - stage: macapp-e2e-shard
             shard: 4
+            shards: 4
           - stage: swift-tests
-          - stage: macos-ui-tests
           - stage: ios-unit-tests
           - stage: macapp-tests
           - stage: cli-tests
@@ -167,7 +187,9 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       MITTS_NO_SOURCE_FALLBACK: "1"
       TAKO_EXPECTED_SOURCE_SHA: ${{ needs.prebuilt.outputs.source_sha }}
-      TAKO_E2E_SHARD: ${{ matrix.shard && format('{0}/4', matrix.shard) || '' }}
+      TAKO_E2E_SHARD: ${{ matrix.stage == 'macapp-e2e-shard' && format('{0}/{1}', matrix.shard, matrix.shards) || '' }}
+      TAKO_UI_SHARD: ${{ matrix.stage == 'macos-ui-tests' && format('{0}/{1}', matrix.shard, matrix.shards) || '' }}
+      TAKO_PERSIST_SHARD: ${{ matrix.stage == 'persist-e2e-tests' && format('{0}/{1}', matrix.shard, matrix.shards) || '' }}
     defaults:
       run:
         shell: bash
@@ -359,6 +381,8 @@ jobs:
             target/selftest-frame.png
             target/e2e-registry.txt
             target/e2e-shard.txt
+            target/uitest-shard.txt
+            target/persist-shard.txt
             target/simtest/results.json
             target/simtest/*/dump.txt
             target/simtest/*/screen.png
