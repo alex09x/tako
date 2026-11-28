@@ -139,11 +139,9 @@ SH
             else
                 ci_logged "$stage-cli" mitts build --locked --manifest-path takoctl/Cargo.toml
             fi
-            # The bundled runtime and the one older releases shipped, both
-            # released and checked against their pinned hashes.
-            TAKO_TEST_NEW_ZMX=$(python3 scripts/session_runtime.py)
-            TAKO_TEST_OLD_ZMX=$(python3 scripts/session_runtime.py --legacy-fixture)
-            export TAKO_TEST_NEW_ZMX TAKO_TEST_OLD_ZMX
+            # The session runtime's own protocol, against old and new clients
+            # and daemons, is tako-core's to test (tako-session/tests); the
+            # app's side of it runs in persist-e2e-tests.
             ci_logged "$stage" python3 scripts/ci-swift-watchdog.py -- \
                 ./scripts/swift-test.sh --jobs 2 --no-parallel \
                 --enable-xctest --enable-swift-testing
