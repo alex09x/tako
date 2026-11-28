@@ -13,7 +13,7 @@ A simulator rather than the phone because it shares the Mac's network and
 filesystem, and because a locked phone cannot be launched into.
 
     ./scripts/simtest.py                 # every scenario
-    ./scripts/simtest.py scroll colors   # only these
+    ./scripts/simtest.py hello ctrlc     # only these
     ./scripts/simtest.py --keep          # leave the servers up afterwards
 
 Results land in target/simtest/<scenario>/{dump.txt,screen.png}.
@@ -334,6 +334,10 @@ def container():
 # auth instead, and `port` picks the server -- PORT+n is the sshd offering
 # HOST_KEY_TYPES[n], ECHO_PORT the one that names the bytes it receives.
 
+# What the engine and its renderer make of output (scrollback, SGR colour,
+# wide and combining characters, the alternate screen) is tako-core's to
+# test, and it does: its parity and pixel suites. These are what the app
+# adds -- a session through its own connection path, its keyboard, its size.
 BEHAVIOUR = [
     {
         "name": "hello",
@@ -343,47 +347,6 @@ BEHAVIOUR = [
         # tells you nothing about the terminal.
         "send": r"uname -s; echo TAKO-OK\n",
         "expect": ["Darwin", "TAKO-OK"],
-    },
-    {
-        "name": "scroll",
-        "why": "output taller than the screen leaves the tail visible, "
-               "and the top of it in scrollback",
-        "send": r"seq 1 300\n",
-        "expect": ["300", "299"],
-    },
-    {
-        "name": "colors",
-        "why": "SGR reaches the renderer: 16 colours, 256, and true colour",
-        "send": r"printf '\\033[31mRED\\033[0m \\033[38;5;208mORANGE\\033[0m "
-                r"\\033[38;2;0;255;128mTRUE\\033[0m\\n'\n",
-        "expect": ["RED", "ORANGE", "TRUE"],
-    },
-    {
-        "name": "unicode",
-        "why": "wide glyphs and combining marks do not smear the grid",
-        # Checked against the buffer, not the screenshot, because the
-        # simulator runtime does not hand AppleColorEmoji to a third-party
-        # process -- CoreText says so itself and falls back to LastResort, so
-        # emoji come out as tofu here and in colour on a phone. Combining
-        # marks are the same story: composed on the device, drawn as two
-        # glyphs here. Neither is a bug in the renderer, and a screenshot
-        # comparison would report both forever.
-        "send": "printf 'CJK[你好] EMOJI[\U0001f419] COMB[é]"
-                "\\\\n'\\n",
-        "expect": ["CJK[你好]", "EMOJI[\U0001f419]", "COMB[é]"],
-    },
-    {
-        "name": "altscreen",
-        "why": "a full-screen program takes the alternate screen and gives "
-               "it back, leaving the scrollback it found",
-        # The marker is split by an empty quote so the *typed* line never
-        # contains it: the shell echoes what you type, and a reject check
-        # that cannot tell drawn output from its own command is no check.
-        "send": r"echo BEFORE-ALT\n\p"
-                r"printf '\\033[?1049h\\033[HINSIDE''-ALT'\n\p"
-                r"printf '\\033[?1049l'\n\pecho AFTER-ALT\n",
-        "expect": ["BEFORE-ALT", "AFTER-ALT"],
-        "reject": ["INSIDE-ALT"],
     },
     {
         "name": "ctrlc",
@@ -409,19 +372,17 @@ BEHAVIOUR = [
     },
 ]
 
-# Which client key the app is given. Every one of these is listed in the same
-# authorized_keys, so a failure is the app's handling of the key format and
-# not the server's opinion of it.
+# The app hands the engine the key as text, whatever its type: one client key
+# proves that path. Each key type and curve is tako-core's to test, and it
+# does (tests/ssh_protocols).
 AUTH = [
     {
-        "name": f"auth-key-{kind}",
-        "why": f"a {kind} private key gets in",
-        "key": kind,
+        "name": "auth-key-ed25519",
+        "why": "a private key gets in",
+        "key": "ed25519",
         "send": r"echo AUTH-OK\n",
         "expect": ["AUTH-OK"],
-    }
-    for kind in CLIENT_KEY_TYPES
-] + [
+    },
     {
         "name": "auth-password",
         "why": "password auth gets in, against a server that checks one",
@@ -466,19 +427,18 @@ AUTH = [
     },
 ]
 
-# Which host key type the server offers. The client cannot ask for one, so
-# each is a server of its own -- and each is a first connection, so what is
-# being tested is the trust-on-first-use path that stands between a password
-# and a stranger.
+# A first connection to a server offering one host key: the trust-on-first-use
+# path that stands between a password and a stranger. The app's prompt shows
+# whatever algorithm and fingerprint the engine reports, so one type proves
+# it; tako-core connects to each type itself (tests/ssh_protocols).
 HOST_KEYS = [
     {
-        "name": f"hostkey-{kind}",
-        "why": f"a server offering only a {kind} host key is trusted and reached",
-        "port": index,
+        "name": f"hostkey-{HOST_KEY_TYPES[0]}",
+        "why": f"a server offering only a {HOST_KEY_TYPES[0]} host key is trusted and reached",
+        "port": 0,
         "send": r"echo HOSTKEY-OK\n",
         "expect": ["HOSTKEY-OK"],
-    }
-    for index, kind in enumerate(HOST_KEY_TYPES)
+    },
 ]
 
 # The keyboard. Against the byte-naming server, so what the row produced is
