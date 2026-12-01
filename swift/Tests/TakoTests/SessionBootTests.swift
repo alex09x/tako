@@ -202,6 +202,18 @@ struct SessionBootTests {
         #expect(history.contains { $0.hasPrefix(previous.id.uuidString) })
     }
 
+    @Test func returnCreatesASessionThatNeverStartedAndChecksAnyOther() {
+        // Being created, and the runtime has nothing of this generation: it never started.
+        #expect(SessionRetry.plan(state: .creating, generation: "g1", running: nil) == .create)
+        #expect(SessionRetry.plan(state: .creating, generation: "g1", running: "g0") == .create)
+        // Being created, and it did start: connect to it.
+        #expect(SessionRetry.plan(state: .creating, generation: "g1", running: "g1") == .reattach)
+        // A session that was running is only ever checked again.
+        #expect(SessionRetry.plan(state: .attached, generation: "g1", running: nil) == .reattach)
+        #expect(SessionRetry.plan(state: .detached, generation: "g1", running: nil) == .reattach)
+        #expect(SessionRetry.plan(state: .error("x"), generation: "g1", running: nil) == .reattach)
+    }
+
     @Test func sessionRecoveryDoesNotOfferSessionsTheRestartEnded() throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }

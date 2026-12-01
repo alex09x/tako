@@ -27,7 +27,7 @@ extension Tako.SurfaceView {
         sessionRetry = { [weak self] in
             guard let self, let session = self.persistence else { return }
             self.sessionRetry = nil
-            self.reattach(session, workingDir: nil, snapshot: nil)
+            self.retrySession(session, workingDir: nil, snapshot: nil)
         }
     }
 
@@ -307,7 +307,7 @@ extension Tako.SurfaceView {
 
     /// Reattach with a verified client. This never creates a replacement
     /// daemon when an existing session is absent or cannot be verified.
-    fileprivate func reattach(_ session: SurfaceSession, workingDir: String?, snapshot: SessionSnapshot?) {
+    func reattach(_ session: SurfaceSession, workingDir: String?, snapshot: SessionSnapshot?) {
         session.confirmedLive = false
         guard let guardedRuntime = session.guardedRuntime else {
             sessionNotice("The guarded session client is unavailable. Nothing was started.")
@@ -379,7 +379,7 @@ extension Tako.SurfaceView {
             sessionRetry = { [weak self] in
                 guard let self, self.persistence === session else { return }
                 self.sessionRetry = nil
-                self.reattach(session, workingDir: workingDir, snapshot: snapshot)
+                self.retrySession(session, workingDir: workingDir, snapshot: snapshot)
             }
             // After the old client's last bytes, so its closing reset cannot
             // wipe the only message the user gets.
