@@ -67,8 +67,9 @@ enum SessionRecoveryInventory {
                 if record?.runtimeID == runtimeID { seen.insert(id) }
             }
         }
-        // A failed or incomplete scan cannot establish that a saved session is dead.
-        results.append(contentsOf: saved.filter { !seen.contains($0.id) }.map {
+        // A failed or incomplete scan cannot establish that a saved session is
+        // dead; a restart of the Mac since it was made does.
+        results.append(contentsOf: saved.filter { !seen.contains($0.id) && !SessionBoot.outlived($0) }.map {
             Candidate(id: $0.id, runtimeID: $0.runtimeID, identity: .unavailable,
                       record: $0, observedInRuntime: false, observedGeneration: nil,
                       processID: nil, executableName: nil)
@@ -93,7 +94,7 @@ enum SessionRecoveryInventory {
             throw AdoptionError.unverified
         }
         let record = SessionRecord(id: candidate.id, runtimeID: candidate.runtimeID, generation: generation,
-                                   state: .detached, createdAt: Date())
+                                   state: .detached, createdAt: Date(), bootSession: SessionBoot.session)
         try records.recover(record, replacing: candidate.record)
         withExtendedLifetime(owner) {}
         return record

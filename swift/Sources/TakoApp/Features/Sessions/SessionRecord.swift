@@ -31,6 +31,9 @@ struct SessionRecord: Codable, Equatable {
     /// Stable tab IDs that shared this physical window at the last capture.
     /// Optional so records written by older versions still decode.
     var windowTabIdentifiers: [String]? = nil
+    /// The start of the Mac (`kern.bootsessionuuid`) this generation was made
+    /// or adopted in. Optional so records written by older versions still decode.
+    var bootSession: String? = nil
 
     static func newGeneration() -> String {
         UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()

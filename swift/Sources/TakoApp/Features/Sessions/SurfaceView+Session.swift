@@ -121,6 +121,8 @@ extension Tako.SurfaceView {
                 sessionNotice("This terminal's session record cannot be read. Nothing was started; the session, if it still runs, is left alone. Press Return to try again.")
                 return
             }
+            // Nothing of a session made before the Mac last started is running.
+            if SessionBoot.outlived(record) { return restartAfterReboot(record, workingDir: workingDir, snapshot: snapshot) }
             guard let opened = openSession(registry: registry, runtimeID: record.runtimeID, name: name, snapshot: snapshot) else {
                 return
             }
@@ -195,7 +197,7 @@ extension Tako.SurfaceView {
             return
         }
         let record = SessionRecord(id: id, runtimeID: runtimeID, generation: SessionRecord.newGeneration(),
-                                   state: .creating, createdAt: Date())
+                                   state: .creating, createdAt: Date(), bootSession: SessionBoot.session)
         let session = SurfaceSession(runtime: opened.runtime, guardedRuntime: opened.guardedRuntime, namespace: opened.namespace, name: name,
                                      owner: opened.owner, records: records, record: record)
         persistence = session
@@ -208,7 +210,7 @@ extension Tako.SurfaceView {
     /// Resolves the runtime by id, opens its namespace and takes the owner
     /// lock -- in that order, before anything touches the session. Nil
     /// (after saying why) when any of it fails.
-    private func openSession(registry: SessionRuntimeRegistry, runtimeID: String, name: String, snapshot: SessionSnapshot?)
+    func openSession(registry: SessionRuntimeRegistry, runtimeID: String, name: String, snapshot: SessionSnapshot?)
         -> (runtime: URL, guardedRuntime: URL, namespace: SessionNamespace, owner: SessionOwnerLock)? {
         do {
             let guardedRuntime = try registry.guardedClient(in: Bundle.main.bundleURL)
@@ -229,7 +231,7 @@ extension Tako.SurfaceView {
     /// Starts a new session. Its record is written first (`creating`) and
     /// nothing runs if that fails; `attached` follows only once the session
     /// answers with its generation.
-    private func createSession(_ session: SurfaceSession, workingDir: String?) {
+    func createSession(_ session: SurfaceSession, workingDir: String?) {
         session.confirmedLive = false
         if SessionCollisionGuard.mayContainSession(id: id, home: SessionPlaces.home) {
             session.ended = true
@@ -241,6 +243,7 @@ extension Tako.SurfaceView {
             sessionNotice("A session with this pane ID may still exist. Nothing was started. Use File → Recover Sessions to review it, or press Return to retry.")
             return
         }
+        SessionBoot.removeStaleSockets(named: session.name, home: SessionPlaces.home)  // create-only refuses them
         guard let guardedRuntime = session.guardedRuntime else {
             sessionNotice("The guarded session client is unavailable. Nothing was started.")
             return
