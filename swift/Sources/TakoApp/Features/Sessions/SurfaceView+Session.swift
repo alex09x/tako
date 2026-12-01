@@ -122,7 +122,7 @@ extension Tako.SurfaceView {
                 return
             }
             // Nothing of a session made before the Mac last started is running.
-            if SessionBoot.outlived(record) { return restartAfterReboot(record, workingDir: workingDir, snapshot: snapshot) }
+            if SessionBoot.isOver(record, name: name, home: SessionPlaces.home) { return restartAfterReboot(record, workingDir: workingDir, snapshot: snapshot) }
             guard let opened = openSession(registry: registry, runtimeID: record.runtimeID, name: name, snapshot: snapshot) else {
                 return
             }

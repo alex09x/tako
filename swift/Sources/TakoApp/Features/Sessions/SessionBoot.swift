@@ -46,6 +46,25 @@ enum SessionBoot {
         return record.createdAt < bootTime
     }
 
+    /// Something listens on the socket `name` in `runtimeID`'s namespace:
+    /// direct evidence that the session runs, whatever its record says.
+    static func isListening(runtimeID: String, name: String, home: URL) -> Bool {
+        guard SessionRuntimeRegistry.isValidID(runtimeID) else { return false }
+        let path = home.appendingPathComponent(".tako-sessions", isDirectory: true)
+            .appendingPathComponent(runtimeID, isDirectory: true).appendingPathComponent(name).path
+        var info = stat()
+        guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFSOCK else { return false }
+        return !nothingListens(at: path)
+    }
+
+    /// The terminal's session is over: made before the Mac last started, and
+    /// nothing listens where it would. A judgement by time alone can be wrong
+    /// for an older record (a clock stepped forward, a record written by hand);
+    /// a session that answers is never replaced.
+    static func isOver(_ record: SessionRecord, name: String, home: URL) -> Bool {
+        outlived(record) && !isListening(runtimeID: record.runtimeID, name: name, home: home)
+    }
+
     /// The record of the session that takes over from `previous` in the same
     /// terminal: a new generation on `runtimeID`, in the same place. What the
     /// old one ran is not carried over -- nothing of it runs any more.

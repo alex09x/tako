@@ -86,6 +86,34 @@ struct SessionBootTests {
         #expect(SessionBoot.outlived(record, bootTime: afterTheClockWentBack, bootSession: nil))
     }
 
+    @Test func aSessionThatAnswersIsNeverOverWhateverItsRecordSays() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let runtimeID = "0.8.1-0000000000000000"
+        let namespace = try SessionNamespace.open(runtimeID: runtimeID, home: home)
+        // A record written by hand, or before a clock step: it claims to predate the boot.
+        let old = SessionRecord(id: UUID(), runtimeID: runtimeID, generation: "g", state: .detached,
+                                createdAt: Date(timeIntervalSinceReferenceDate: 0))
+        let name = SessionNamespace.sessionName(for: old.id)
+        #expect(SessionBoot.outlived(old))
+        // Nothing where its socket would be: over.
+        #expect(!SessionBoot.isListening(runtimeID: runtimeID, name: name, home: home))
+        #expect(SessionBoot.isOver(old, name: name, home: home))
+        // A socket nobody listens on: still over.
+        try leaveSocket(at: namespace.socketPath(for: name))
+        #expect(SessionBoot.isOver(old, name: name, home: home))
+        try FileManager.default.removeItem(atPath: namespace.socketPath(for: name))
+        // Its daemon answers: not over.
+        let live = try listening(at: namespace.socketPath(for: name))
+        defer { close(live) }
+        #expect(SessionBoot.isListening(runtimeID: runtimeID, name: name, home: home))
+        #expect(!SessionBoot.isOver(old, name: name, home: home))
+        // A record made in this start is never over.
+        let recent = SessionRecord(id: UUID(), runtimeID: runtimeID, generation: "g", state: .detached,
+                                   createdAt: Date(), bootSession: SessionBoot.session)
+        #expect(!SessionBoot.isOver(recent, name: SessionNamespace.sessionName(for: recent.id), home: home))
+    }
+
     @Test func onlyASocketMadeBeforeTheMacStartedWithNothingListeningIsStale() throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
