@@ -132,7 +132,8 @@ final class SurfaceSession {
         for surface in surfaces {
             guard let session = surface.persistence else { continue }
             session.record.quietSince = surface.crab.live == nil ? nil : surface.crab.liveLastOutputAt
-            if !session.ended { try? session.save(.detached) }
+            // `creating` stays: the next launch must still know it may never have started.
+            if !session.ended, session.record.state != .creating { try? session.save(.detached) }
             let client = surface.pty
             surface.currentProcess = nil
             client?.terminate()

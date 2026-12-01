@@ -131,7 +131,7 @@ extension Tako.SurfaceView {
             sessionRetry = nil
             persistence = session
             session.register()
-            reattach(session, workingDir: workingDir, snapshot: snapshot)
+            retrySession(session, workingDir: workingDir, snapshot: snapshot)  // a `creating` one may never have run
             return
         }
 
