@@ -87,6 +87,29 @@ struct VisualReadBackTests {
         #expect(Array(data.prefix(pngHeader.count)) == pngHeader)
     }
 
+    @Test func aScrolledBackScreenshotShowsHistoryWithoutTheLiveCursor() throws {
+        let app = Tako.App()
+        let surface = Tako.SurfaceView(app, baseConfig: .init(), uuid: UUID())
+        surface.currentProcess = nil
+        surface.core.resize(cols: 20, rows: 5)
+        for i in 1...30 { surface.core.feed(bytes: Data("line \(i)\r\n".utf8)) }
+        let cursor = surface.core.snapshot()
+        let (live, width, height) = try ControlCommands.captureScreenshot(surface)
+        let x = Int((Double(cursor.cursorCol) + 0.5) * Double(width) / 20)
+        let y = Int((Double(cursor.cursorRow) + 0.5) * Double(height) / 5)
+        let liveCell = try #require(NSBitmapImageRep(data: live)?.colorAt(x: x, y: y))
+
+        surface.core.scrollViewportUp(lines: 3)
+        let (scrolled, _, _) = try ControlCommands.captureScreenshot(surface)
+        let scrolledCell = try #require(NSBitmapImageRep(data: scrolled)?.colorAt(x: x, y: y))
+        // The live cursor sits on that cell; scrolled back, the cell shows a
+        // history line, and the cursor of a screen not shown is not drawn.
+        let distance = abs(liveCell.redComponent - scrolledCell.redComponent)
+            + abs(liveCell.greenComponent - scrolledCell.greenComponent)
+            + abs(liveCell.blueComponent - scrolledCell.blueComponent)
+        #expect(distance > 0.1, "cursor still drawn at \(x),\(y): \(liveCell) vs \(scrolledCell)")
+    }
+
     @Test func screenshotIncludesKittyImages() throws {
         let app = Tako.App()
         let surface = Tako.SurfaceView(app, baseConfig: .init(), uuid: UUID())

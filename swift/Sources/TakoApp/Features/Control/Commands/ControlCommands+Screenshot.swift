@@ -32,8 +32,15 @@ extension ControlCommands {
     }
 
     static func captureScreenshot(_ surface: Tako.SurfaceView) throws -> (data: Data, width: Int, height: Int) {
-        let cols = max(1, Int(surface.core.cols()))
-        let rows = max(1, Int(surface.core.rows()))
+        // One frame, taken under the engine's lock the way the view draws it.
+        // Rows read one call at a time let output that arrives in between
+        // shift the history under the reader: a scrolled-back pane came out
+        // with lines missing while a program kept printing.
+        let frame = surface.core.renderFrame()
+        let snapshot = frame.snapshot
+        let cols = max(1, Int(snapshot.cols))
+        let rows = max(1, Int(snapshot.rows))
+        let cells = TerminalFrame(packed: frame.packedCells, cols: cols, rows: rows)
         let renderer = surface.renderer
         let size = renderer.pixelSize(cols: cols, rows: rows)
         let imgWidth = max(1, Int(size.width))
@@ -52,39 +59,23 @@ extension ControlCommands {
             throw ControlError(.internalError, "failed to create bitmap context for screenshot")
         }
 
-        let snapshot = surface.core.snapshot()
-        let cursorRow = Int(snapshot.cursorRow)
-        let cursorCol = Int(snapshot.cursorCol)
-        let cursorVisible = snapshot.cursorVisible
-        let cursorStyle = snapshot.cursorStyle
-
-        var cachedRows: [[TerminalCell]] = []
-        var graphemes: [FfiGrapheme] = []
-        for r in 0..<rows {
-            let ffiCells = surface.core.viewportRow(row: UInt32(r))
-            var termCells: [TerminalCell] = []
-            for (c, cell) in ffiCells.enumerated() {
-                termCells.append(TerminalCell(cell))
-                if let g = cell.grapheme, !g.isEmpty {
-                    graphemes.append(FfiGrapheme(row: UInt32(r), col: UInt32(c), text: g))
-                }
-            }
-            cachedRows.append(termCells)
-        }
+        // Scrolled into the history, the cursor belongs to a screen that is
+        // not shown, as the view itself draws it.
+        let cursorVisible = snapshot.cursorVisible && snapshot.viewportOffset == 0
 
         renderer.draw(
             in: context,
             cols: cols,
             rows: rows,
             rowProvider: { row in
-                guard row >= 0 && row < cachedRows.count else { return [] }
-                return cachedRows[row]
+                guard row >= 0 && row < cells.completeRows else { return [] }
+                return cells.row(row)
             },
-            graphemes: graphemes,
-            cursorRow: cursorRow,
-            cursorCol: cursorCol,
+            graphemes: frame.graphemes,
+            cursorRow: Int(snapshot.cursorRow),
+            cursorCol: Int(snapshot.cursorCol),
             cursorVisible: cursorVisible,
-            cursorStyle: cursorStyle,
+            cursorStyle: snapshot.cursorStyle,
             selection: nil,
             skipBackgrounds: false
         )
