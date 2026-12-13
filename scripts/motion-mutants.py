@@ -319,7 +319,7 @@ MUTANTS = [
     ("close-never-withdraws", "an unanswered close question is withdrawn after its wait", "swift/Sources/TakoApp/Features/Control/ControlLayout.swift",
      "if let dialog { dialog.withdraw() } else if let sheet", "if dialog != nil { } else if let sheet"),
     ("close-answers-early", "takoctl hears nothing while the close question is still up", "swift/Sources/TakoApp/Features/Control/ControlLayout.swift",
-     "guard Date() < deadline else {", "guard Date() < deadline.addingTimeInterval(-10) else {"),
+     "guard now() < deadline else {", "guard now() < deadline.addingTimeInterval(-10) else {"),
     ("launch-no-tooltip-delay", "the app registers the 800 ms tooltip delay at launch", "swift/Sources/TakoApp/App/macOS/AppDelegate+Launch.swift",
      "        Tako.registerTooltipDelay()\n        // Before any window", "        // Before any window"),
     ("search-hit-no-ceiling", "busy output stops postponing the search-hit recount after 350 ms", "swift/Sources/TakoApp/_TakoShim/Tako+SurfaceFilter.swift",
