@@ -42,7 +42,7 @@ struct MotionCensusTests {
     /// by xcodebuild on a simulator, not by the package's tests.
     static let phoneApp = "phone app"
 
-    static let census: [Site] = [
+    static let census: [Site] = pluginSites + [
         // The status layer: rings and surfaces of pills and live sidebar rows (Sessions UI 1b, 4a, 5a).
         Site(file: "Tako+TabStatusLayer+Ring.swift", code: #"let spin = CABasicAnimation(keyPath: "transform.rotation.z")"#,
              what: "spinner 0.9 s and comet 2.2 s, clockwise",
