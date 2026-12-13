@@ -58,8 +58,19 @@ func runWorkspaceSwitchSpeedScenario(_ d: Driver) throws {
         guard let window = d.activeOnScreenWindow(),
               let header = d.element(withIdentifier: "SessionSidebarWorkspace-\(target)", root: window),
               let frame = d.axFrame(header) else { throw Failure("no visible \(target) workspace header") }
+        // The workspace AX group includes padding and hover controls. Aim at
+        // the visible label in the same row, even with a narrow sidebar.
+        let label = d.descendants(of: window, role: kAXStaticTextRole as String).first { element in
+            guard let value: String = d.attribute(element, kAXValueAttribute),
+                  value.caseInsensitiveCompare(target) == .orderedSame,
+                  let rect = d.axFrame(element) else { return false }
+            return frame.contains(CGPoint(x: rect.midX, y: rect.midY))
+        }
+        guard let label, let textFrame = d.axFrame(label) else {
+            throw Failure("no visible label for \(target) in \(frame)")
+        }
         let harness = ProcessInfo.processInfo.systemUptime
-        let pressed = try d.postClick(at: CGPoint(x: frame.midX, y: frame.midY))
+        let pressed = try d.postClick(at: CGPoint(x: textFrame.midX, y: textFrame.midY))
         var visible: TimeInterval?
         while ProcessInfo.processInfo.systemUptime - pressed < 5 {
             if d.onScreenWindowNumbers() == want { visible = ProcessInfo.processInfo.systemUptime; break }

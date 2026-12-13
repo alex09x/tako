@@ -58,10 +58,14 @@ struct TerminalCommandPaletteView: View {
                 // Has to be on queue because onChange happens on a user-interactive
                 // thread and Xcode is mad about this call on that.
                 DispatchQueue.main.async {
-                    // A command may have handed the keyboard to a confirmation dialog.
-                    guard let window = surfaceView.window,
-                          !(window.firstResponder is TerminalDialogView) else { return }
-                    window.makeFirstResponder(surfaceView)
+                    guard let window = surfaceView.window else { return }
+                    if let dialog = window.firstResponder as? TerminalDialogView {
+                        // The palette's field editor disappears before the dialog answers.
+                        // Keep the dialog focused and return to its terminal on dismissal.
+                        dialog.previousResponder = surfaceView
+                    } else {
+                        window.makeFirstResponder(surfaceView)
+                    }
                 }
             }
         }

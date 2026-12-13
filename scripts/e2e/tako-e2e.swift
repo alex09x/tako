@@ -2508,11 +2508,18 @@ let scenarios: [Scenario] = [
             throw Failure("surface cwd in tree did not update to project dir \(projDir.path)")
         }
 
+        // The current palette shows a search field and a match count, without a title.
+        func paletteReady() -> Bool {
+            guard let field: AXUIElement = d.attribute(d.axApp, kAXFocusedUIElementAttribute),
+                  (d.attribute(field, kAXRoleAttribute) as String?) == kAXTextFieldRole as String else { return false }
+            return d.hasText(containing: "Navigate") && d.hasText(containing: " matches")
+        }
+
         // Step 3: Open Command Palette via menu item
         d.activate()
         usleep(200_000)
         try d.clickApplicationMenuCommand(titledPrefix: "Command Palette")
-        guard d.wait(for: { d.hasText(containing: "Commands") }, timeout: 5) else {
+        guard d.wait(for: paletteReady, timeout: 5) else {
             throw Failure("Command Palette was not presented via menu action; texts=\(d.staticTexts()); fields=\(d.textFields()); focus=\(d.debugFocusState())")
         }
 
@@ -2557,7 +2564,7 @@ let scenarios: [Scenario] = [
         d.activate()
         usleep(200_000)
         try d.clickApplicationMenuCommand(titledPrefix: "Command Palette")
-        guard d.wait(for: { d.hasText(containing: "Commands") }, timeout: 5) else {
+        guard d.wait(for: paletteReady, timeout: 5) else {
             throw Failure("Command Palette did not reopen")
         }
         try d.type("Build UI In Pane")
@@ -2592,8 +2599,10 @@ let scenarios: [Scenario] = [
         }
 
         // Step 8: Verify unassisted terminal keyboard focus recovery in original pane and matching TTY
-        d.activate()
-        usleep(500_000)
+        guard d.wait(for: {
+            guard let field: AXUIElement = d.attribute(d.axApp, kAXFocusedUIElementAttribute) else { return false }
+            return (d.attribute(field, kAXRoleAttribute) as String?) == kAXTextAreaRole as String
+        }, timeout: 5) else { throw Failure("After project action: \(d.debugFocusState())") }
         try d.run("tty > \(d.path("ui_rec_tty")) && echo 'ui_kb_ok' > '\(uiKbWitness.path)'")
         guard d.wait(for: {
             (try? String(contentsOf: uiKbWitness, encoding: .utf8)) == "ui_kb_ok\n"
