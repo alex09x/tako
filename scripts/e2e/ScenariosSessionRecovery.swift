@@ -79,7 +79,10 @@ func runMissingLayoutSafetyScenario(_ d: Driver) throws {
         throw Failure("normal quit removed the workspace tab association before relaunch")
     }
     forgetLayout(d)
-    try d.launch(config: config, settleTerminal: false)
+    // AppKit can still restore the session from its protected saved-state
+    // container when the runner cannot remove it. Simulate a lost layout
+    // for this launch only. The next launch must restore normally.
+    try d.launch(config: config, settleTerminal: false, arguments: ["-ApplePersistenceIgnoreState", "YES"])
     usleep(3_000_000)
     guard kill(shell, 0) == 0 else { throw Failure("a live session was killed when its layout was missing") }
     let after = try d.exec("\(ctl) workspace current --json")
