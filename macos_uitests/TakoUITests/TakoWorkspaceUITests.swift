@@ -144,12 +144,21 @@ final class TakoWorkspaceUITests: TakoCustomConfigCase {
         _ = try await waitForActiveWorkspaceHeader(in: app, matching: newWsHeaderId)
     }
 
+    private func visibleTerminal(_ app: XCUIApplication) -> XCUIElement? {
+        app.windows.allElementsBoundByIndex.first { $0.textViews.firstMatch.isHittable }
+    }
+
     private func activeTerminalWindow(_ app: XCUIApplication) throws -> XCUIElement {
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            app.windows.allElementsBoundByIndex.contains { $0.textViews.firstMatch.isHittable }
-        }, object: app)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed, "Expected a hittable terminal window")
-        return try XCTUnwrap(app.windows.allElementsBoundByIndex.first { $0.textViews.firstMatch.isHittable })
+        // The first accessibility snapshot can take several seconds on a cold launch.
+        // Keep the actual window that satisfied readiness instead of querying it twice.
+        let deadline = Date().addingTimeInterval(15)
+        repeat {
+            if let window = visibleTerminal(app) { return window }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        } while Date() < deadline
+        throw NSError(domain: "TakoWorkspaceUITests", code: 3, userInfo: [
+            NSLocalizedDescriptionKey: "Expected a hittable terminal window"
+        ])
     }
 
     private func sessionRows(in window: XCUIElement) -> [XCUIElement] {
@@ -162,7 +171,7 @@ final class TakoWorkspaceUITests: TakoCustomConfigCase {
 
     private func waitForSessionRows(count: Int, in app: XCUIApplication) throws -> [XCUIElement] {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            guard let win = try? self.activeTerminalWindow(app) else { return false }
+            guard let win = self.visibleTerminal(app) else { return false }
             return self.sessionRows(in: win).count == count
         }, object: app)
         let waitResult = XCTWaiter.wait(for: [ready], timeout: 5)
@@ -189,7 +198,7 @@ final class TakoWorkspaceUITests: TakoCustomConfigCase {
     ) async throws -> String {
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
-            if let win = try? activeTerminalWindow(app) {
+            if let win = visibleTerminal(app) {
                 let headers = win.descendants(matching: .any)
                     .matching(NSPredicate(format: "identifier BEGINSWITH 'SessionSidebarWorkspace-'"))
                     .allElementsBoundByIndex
