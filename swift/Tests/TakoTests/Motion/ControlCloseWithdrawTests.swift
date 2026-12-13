@@ -30,8 +30,6 @@ struct ControlCloseWithdrawTests {
     }
 
     @Test func anUnansweredCloseQuestionIsWithdrawnAndTakoctlHearsCancelled() async throws {
-        setenv("TAKO_CLOSE_WAIT", "0.6", 1)
-        defer { unsetenv("TAKO_CLOSE_WAIT") }
         let (controller, window) = TerminalTestSupport.loaded()
         window.makeKeyAndOrderFront(nil)
         defer { window.orderOut(nil) }
@@ -41,13 +39,17 @@ struct ControlCloseWithdrawTests {
         defer { SubagentHierarchyStore.shared.unregister(paneId: surface.id) }
 
         let reply = Reply()
-        ControlLayout.close(surface) { reply.set($0) }
+        let start = Date()
+        var instant = start
+        ControlLayout.close(surface, now: { instant }) { reply.set($0) }
         for _ in 0..<200 where TerminalDialogView.pending(in: window) == nil { try await Task.sleep(nanoseconds: 10_000_000) }
         #expect(TerminalDialogView.pending(in: window) != nil, "no question was asked")
+        instant = start.addingTimeInterval(ControlLayout.closeWait - 0.01)
         try await Task.sleep(nanoseconds: 250_000_000)
         #expect(reply.response == nil, "takoctl was answered while the question was still up")
         #expect(TerminalDialogView.pending(in: window) != nil, "the question went away before its time")
 
+        instant = start.addingTimeInterval(ControlLayout.closeWait)
         for _ in 0..<100 where reply.response == nil { try await Task.sleep(nanoseconds: 20_000_000) }
         #expect(reply.state == "cancelled", "got \(String(describing: reply.response))")
         #expect(TerminalDialogView.pending(in: window) == nil, "the question stayed up after takoctl was told")

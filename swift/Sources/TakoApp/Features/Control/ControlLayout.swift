@@ -146,7 +146,8 @@ enum ControlLayout {
     /// or `cancelled` when the user said no -- or did not answer within
     /// `closeWait`, in which case the question is withdrawn so a late click
     /// cannot close it after takoctl was told it did not.
-    static func close(_ surface: Tako.SurfaceView, reply: @escaping @Sendable (ControlResponse) -> Void) {
+    static func close(_ surface: Tako.SurfaceView, now: @escaping @MainActor () -> Date = { Date() },
+                      reply: @escaping @Sendable (ControlResponse) -> Void) {
         let id = surface.id
         let idString = id.uuidString.lowercased()
         let controller: BaseTerminalController
@@ -160,7 +161,7 @@ enum ControlLayout {
         }
         let window = controller.window
         controller.closeSurface(surface, withConfirmation: surface.needsConfirmClose || SubagentHierarchyStore.shared.hasChildren(surface.id))
-        let deadline = Date().addingTimeInterval(closeWait)
+        let deadline = now().addingTimeInterval(closeWait)
         func answer(_ state: String, _ note: String? = nil) {
             var result: [String: JSON] = ["id": .string(idString), "state": .string(state)]
             if let note { result["note"] = .string(note) }
@@ -173,7 +174,7 @@ enum ControlLayout {
             let dialog = TerminalDialogView.pending(in: window)
             let sheet = window?.attachedSheet
             if dialog != nil || sheet != nil {
-                guard Date() < deadline else {
+                guard now() < deadline else {
                     // Withdraw the question: an abort is not a yes.
                     if let dialog { dialog.withdraw() } else if let sheet { window?.endSheet(sheet, returnCode: .abort) }
                     DispatchQueue.main.async {

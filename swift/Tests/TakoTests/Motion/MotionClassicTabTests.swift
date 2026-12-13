@@ -97,16 +97,18 @@ struct MotionClassicTabTests {
         draw()
         #expect(layer.currentState == .failed)
         #expect(!LivingAnimationState.shared.reduceMotion && !LivingAnimationState.shared.isTimelinePaused, "motion is off: the test would see nothing")
-        // The strip shakes it frame by frame from the moment it failed.
-        var moved: CGFloat = 0
-        let until = Date().addingTimeInterval(MotionSpec.shakeDuration)
-        while Date() < until {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.03))
-            draw()
-            moved = max(moved, abs(layer.transform.m41))
+        // Sample the live strip clock at the actual extrema. A loaded runner
+        // may not return from a run loop iteration until the shake is over.
+        let key = ObjectIdentifier(window)
+        let start = try #require(bar.failedSince[key])
+        image.lockFocus()
+        defer { image.unlockFocus() }
+        for (time, expected) in [(0.064, -2.0), (0.128, 2.0), (MotionSpec.shakeDuration + 0.01, 0.0)] {
+            let dx = bar.shakeOffset(for: key, state: .failed, previous: .failed, now: start + time)
+            bar.drawClassicStatus(for: tab, state: .failed, in: tab.frame, shakeDX: dx,
+                                  ctx: NSGraphicsContext.current!.cgContext)
+            #expect(abs(layer.transform.m41 - expected) < 0.001)
         }
-        #expect(moved > 0.5, "a failed classic tab shook \(moved) pt")
-        #expect(moved <= 2.001, "the design shakes 2 pt each way")
     }
 
     @Test func aBackgroundTabThatFailedShowsAClawDotWhereNoCloseIs() throws {
