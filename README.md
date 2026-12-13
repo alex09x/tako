@@ -26,6 +26,72 @@ brew install --cask alex09x/apps/tako
 
 Open the newly installed **Tako.app** from Applications (or your Homebrew `--appdir`). Click **Open** if macOS asks for confirmation. Until you approve that prompt, macOS can hold `takoctl` before it starts, so a command may wait silently. Once a Tako window appears, run `takoctl --json tree` to see your terminal layout. With the DMG installation, Tako's first-start setup offers to link `takoctl` into a writable bin directory (add that directory to your `PATH` if needed), and **Tako → Install takoctl Command…** does the same later; the CLI itself is at `/Applications/Tako.app/Contents/MacOS/takoctl`.
 
+## Plugins for macOS
+
+Press **⇧⌘P** in a terminal and type a panel name. Run the same command
+again to close it. Open **Plugins: Manage** to change where each panel opens,
+enable a local plugin for the current terminal or choose a sidebar layout.
+
+| Panel | What you can do |
+| --- | --- |
+| [Git Review](examples/git-review) | Review a diff across files, mark patches as reviewed, stage changes, commit, compare revisions and manage branches and worktrees. |
+| [File Tree](plugins/files) | Browse the current directory and preview a file. |
+| [SSH Manager](plugins/ssh-manager) | Save a connection or star a host to add it to the command palette. |
+| [Docker Manager](plugins/docker-manager) | List containers, inspect logs and confirm start, stop or restart. Requires a working Docker CLI and daemon. |
+| [System Monitor](plugins/monitor) | Watch CPU, estimated memory use and network traffic on the Mac running Tako. |
+
+For keyboard shortcuts, tap Shift twice, then press **G R** for Git Review,
+**E** for File Tree or **M** for System Monitor. Change the prefix in
+Settings → Keyboard Shortcuts → Leader Key.
+
+Try **Sidebar Focus Queue** to group sessions by status or **Sidebar Folders**
+to group them by directory. **Sidebar Default** restores your usual layout.
+
+### Write a plugin
+
+Create `~/.config/tako/plugins/hello/` and save these two files there.
+The directory name must match the manifest ID.
+
+**manifest.json**
+
+```json
+{
+  "id": "hello",
+  "name": "Hello",
+  "apiVersion": 2,
+  "source": "web",
+  "presentation": "right"
+}
+```
+
+**index.html**
+
+```html
+<h2>Current folder</h2>
+<code id="folder"></code>
+<script>
+  async function showFolder() {
+    const path = await tako.cwd()
+    document.querySelector('#folder').textContent = path || 'Waiting for the shell'
+  }
+  showFolder()
+</script>
+```
+
+In **Plugins: Manage**, enable **Hello**, then choose **Hello** from the
+palette. You should see your terminal's working directory. Change the heading
+and save. Tako reloads the catalog and asks you to enable the changed code again.
+
+The web API provides panel controls, saved items and review marks. Plugins can
+request access to session metadata, workspaces, indicators and executable
+programs. Review those permissions before enabling a plugin. An executable
+with arbitrary arguments can run other programs as your user.
+
+[Plugin API and permissions](docs/panel-plugins.md#web-sdk-10) ·
+[Palette actions](docs/panel-plugins.md#optional-command-palette-actions) ·
+[Sidebar layouts](docs/panel-plugins.md#session-sidebar-layouts) ·
+[Testing with Bun](docs/panel-plugins.md#running-plugin-tests)
+
 ## Highlights
 
 - **Pure-Rust Engine (`tako_core`)**:

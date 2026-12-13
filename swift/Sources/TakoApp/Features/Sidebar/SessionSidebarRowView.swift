@@ -36,6 +36,7 @@ struct SessionSidebarRowView: View {
     /// `sidebar-text-size` and `sidebar-secondary-text`.
     var textSize: SidebarTextSize = .standard
     var secondaryText: SidebarSecondaryText = .standard
+    var pluginLayout: SidebarPlugin.Layout? = nil
     private var m: SidebarRowMetrics { .of(style, textScale: textSize.scale) }
 
     @ObservedObject var store = SessionSidebarStore.shared
@@ -141,7 +142,7 @@ struct SessionSidebarRowView: View {
         // Reference A01 `.row`: 46 pt, radius 8, padding 5/5/5/3 inside a 1 pt
         // border, title 12.5/500, meta 11 under the title (33 pt in).
         let shape = SidebarChromeMetrics.of(style)
-        let radius = shape.rowRadius
+        let radius = pluginLayout?.radius.map { CGFloat($0) } ?? shape.rowRadius
         let vPad = m.rowVerticalPadding
         let glowBacking: NSColor = isTabActive ? T.surfaceActive : (isNavSelected ? T.surfaceHover : T.body)
         let second = m.showsSecondLine(for: state) ? sessionSecondLineContent : nil
@@ -296,7 +297,7 @@ struct SessionSidebarRowView: View {
         }
         .accessibilityAction(named: Text("Close Session")) { onClose?() }
         .padding(.horizontal, m.rowMarginHorizontal)
-        .padding(.vertical, m.rowMarginVertical)
+        .padding(.vertical, pluginLayout?.gap.map { CGFloat($0) / 2 } ?? m.rowMarginVertical)
     }
 
     // MARK: - Level 2: Split Pane / Subagent Row (§5.6)

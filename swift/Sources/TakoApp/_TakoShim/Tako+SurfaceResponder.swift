@@ -12,6 +12,37 @@ import AppKit
 import TakoCoreUI
 
 extension Tako.SurfaceView {
+    /// Keep URL handling (including OSC 8) ahead of file detection, as in TakoCoreUI.
+    func previewDocumentClick(_ event: NSEvent) -> Bool {
+        guard event.type == .leftMouseDown,
+              event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
+              !isSecureInput, outputFilterState == nil, !OverlayStore.shared.hasOverlay(paneId: id)
+        else { return false }
+        let point = convert(event.locationInWindow, from: nil)
+        guard bounds.contains(point) else { return false }
+        let cell = cellAt(point)
+        guard linkRange(at: cell) == nil, let target = semanticPath(at: cell),
+              target.line == nil else { return false }
+        let file = URL(fileURLWithPath: target.resolvedPath)
+        switch OverlayFileType.infer(from: file) {
+        case .pdf, .markdown, .image: break
+        default: return false
+        }
+        guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
+            return false
+        }
+        // A user-selected document can live outside the shell's current directory.
+        // Restrict its relative assets to its own directory. CLI requests still use pwd.
+        do {
+            try OverlayStore.shared.openOverlay(paneId: id, path: file.path,
+                                                surfacePwd: file.deletingLastPathComponent().path)
+            window?.makeFirstResponder(self)
+        } catch {
+            NSSound.beep()
+        }
+        return true
+    }
+
     func didGainSurfaceFocus(flushTitle: Bool) {
         if flushTitle { publishCurrentTitle() }
         let isSeen = window?.isKeyWindow == true
@@ -38,6 +69,7 @@ extension Tako.SurfaceView {
     }
 
     func didLoseSurfaceFocus() {
+        if TerminalLeader.shared.surface === self { TerminalLeader.shared.cancel() }
         if isSecureInput { SecureInput.shared.setScoped(self, isSecure: true, focused: false) }
         crab.unfocused()
     }
@@ -51,6 +83,17 @@ extension Tako.SurfaceView {
             }
             if DiffReviewStore.shared.session(for: id) != nil {
                 DiffReviewStore.shared.closeReview(paneId: id)
+                return true
+            }
+            let plugins = PanelPlugins.shared
+            let controller = window?.windowController as? BaseTerminalController
+            let owner = controller?.surfaceTree.first(where: { plugins.pinned.contains($0.id) })?.id ?? id
+            if plugins.managers.contains(owner) {
+                plugins.close(owner)
+                return true
+            }
+            if let top = plugins.panels(owner, floating: true).last {
+                plugins.close(owner, plugin: top.id)
                 return true
             }
         }

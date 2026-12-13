@@ -30,10 +30,10 @@ struct DesktopPreferences: Equatable {
     let countsWaiting: Bool
     let countsErrors: Bool
     let countsDone: Bool
-    let sidebarStyle: SidebarStyle
-    let sidebarGrouping: SidebarGrouping
-    let sidebarTextSize: SidebarTextSize
-    let sidebarSecondaryText: SidebarSecondaryText
+    var sidebarStyle: SidebarStyle
+    var sidebarGrouping: SidebarGrouping
+    var sidebarTextSize: SidebarTextSize
+    var sidebarSecondaryText: SidebarSecondaryText
     /// `activity-alert` and `activity-sound-<event>` (ActivityAlert).
     let activityAlert: ActivityAlertPolicy
     let activitySounds: [ActivityEvent: String]

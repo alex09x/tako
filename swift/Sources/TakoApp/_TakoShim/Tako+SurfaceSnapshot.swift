@@ -15,6 +15,7 @@ import TakoCoreUI
 
 extension Tako.SurfaceView {
         func exportSnapshotState(maxBytes: UInt64, unlessGeneration generation: UInt64?) -> SnapshotExport {
+            guard pluginCard == nil else { return .unchanged }
             guard !self.isSecureInput && !SecureInput.shared.isSecure(for: self) else {
                 return .tooLarge
             }
@@ -165,6 +166,7 @@ extension Tako.SurfaceView {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(String(describing: id), forKey: .id)
             try container.encodeIfPresent(pwd, forKey: .pwd)
+            try container.encodeIfPresent(pluginCard, forKey: .pluginCard)
             if hadPersistentSession { try container.encode(true, forKey: .persistent) }
         }
 

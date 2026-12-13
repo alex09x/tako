@@ -30,6 +30,7 @@ extension SessionSidebarRowView {
 
     var rowBackgroundColor: Color {
         if isTabActive {
+            if let tint = pluginLayout?.tint { return tint.opacity(0.18) }
             return Color(nsColor: T.surfaceActive)
         }
         if isNavSelected {

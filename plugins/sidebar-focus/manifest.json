@@ -1,0 +1,26 @@
+{
+  "id": "sidebar-focus",
+  "name": "Focus Queue",
+  "source": "sidebar",
+  "apiVersion": 2,
+  "sidebar": {
+    "groupBy": "status",
+    "style": "compact",
+    "secondaryText": "strong",
+    "accent": "#25C6B0",
+    "gap": 3,
+    "radius": 5,
+    "order": [
+      "waiting",
+      "running",
+      "quiet",
+      "done"
+    ],
+    "labels": {
+      "waiting": "Needs attention",
+      "running": "In flight",
+      "quiet": "Standby",
+      "done": "Finished"
+    }
+  }
+}

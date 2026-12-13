@@ -93,6 +93,7 @@ public enum KeybindRegistry {
         KeybindActionItem(id: "reload_config", title: "Reload Configuration", category: .terminal),
         KeybindActionItem(id: "open_config", title: "Open Settings / Config", category: .terminal),
         KeybindActionItem(id: "toggle_command_palette", title: "Command Palette", category: .terminal),
+        KeybindActionItem(id: "leader", title: "Leader Key", category: .terminal),
 
         // Edit & Search
         KeybindActionItem(id: "copy_to_clipboard", title: "Copy", category: .edit),
@@ -134,6 +135,7 @@ public enum KeybindRegistry {
 
     /// Formats a raw Tako trigger string (e.g. "cmd+shift+d" or "opt+cmd+=") into display symbols.
     public static func format(trigger: String) -> String {
+        if let choice = LeaderPreset(rawValue: trigger), choice.special { return choice.label }
         let parts = trigger.split(separator: "+").map(String.init)
         guard let keyPart = parts.last else { return trigger }
         var str = ""

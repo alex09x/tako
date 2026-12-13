@@ -164,6 +164,14 @@ extension Tako.Config {
             }
             guard let eq = triggerSeparator(in: line) else { continue }
             let rawAction = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
+            if rawAction == "leader" {
+                let trigger = line[..<eq].trimmingCharacters(in: .whitespaces)
+                if LeaderPreset(rawValue: trigger)?.special == true {
+                    result["leader"] = .unbound
+                    continue
+                }
+                guard LeaderPreset.valid(trigger) else { continue }
+            }
             guard !rawAction.isEmpty, let shortcut = parseTrigger(line[..<eq]) else { continue }
             let canonical = canonicalActionName(rawAction)
 

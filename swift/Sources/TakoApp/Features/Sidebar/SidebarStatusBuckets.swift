@@ -37,7 +37,33 @@ struct SidebarStatusBucket: Identifiable, Equatable {
 
     let kind: Kind
     let rows: [Row]
-    var id: String { kind.rawValue }
+    var heading: String? = nil
+    var directory: String? = nil
+    var id: String { directory.map { "directory-" + $0 } ?? kind.rawValue }
+    var key: String {
+        switch kind {
+        case .needsYou: "waiting"
+        case .running: "running"
+        case .done: "done"
+        case .quiet: "quiet"
+        }
+    }
+
+    static func directories(_ groups: [SessionSidebarWorkspaceGroup]) -> [Self] {
+        var sections: [String: [Row]] = [:]
+        for group in groups {
+            var path = ""
+            let badge = WorkspaceBadge(id: group.id, name: group.name, color: group.color)
+            for item in group.items {
+                if !item.isChild { path = item.workingDirectory ?? "" }
+                sections[path, default: []].append(Row(item: item, workspace: item.isChild ? nil : badge))
+            }
+        }
+        return sections.keys.sorted().map { path in
+            let title = path.isEmpty ? "Other sessions" : (path as NSString).abbreviatingWithTildeInPath
+            return Self(kind: .quiet, rows: sections[path] ?? [], heading: title, directory: path)
+        }
+    }
     /// Sessions in the bucket, not their pane rows.
     var sessionCount: Int { rows.filter { !$0.item.isChild }.count }
 
@@ -65,7 +91,7 @@ struct SidebarStatusBucket: Identifiable, Equatable {
     /// and then stood still: a new name or status text did not reach it.
     static func entries(_ buckets: [SidebarStatusBucket]) -> [Entry] {
         buckets.flatMap { bucket in
-            [Entry(id: "bucket-\(bucket.kind)", content: .header(bucket))]
+            [Entry(id: "bucket-\(bucket.id)", content: .header(bucket))]
                 + bucket.rows.map { Entry(id: $0.id, content: .row($0)) }
         }
     }
@@ -92,7 +118,8 @@ struct SidebarStatusBucketHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(bucket.kind.rawValue)
+            Text(bucket.heading ?? bucket.kind.rawValue)
+                .lineLimit(1).truncationMode(.head)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(Color(nsColor: bucket.kind == .needsYou ? T.claw : T.textInactive))
             Spacer(minLength: 0)
@@ -104,6 +131,6 @@ struct SidebarStatusBucketHeader: View {
         .padding(.top, 12)
         .padding(.bottom, 4)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("SidebarStatusBucket-\(bucket.kind)")
+        .accessibilityIdentifier("SidebarStatusBucket-" + (bucket.directory ?? String(describing: bucket.kind)))
     }
 }

@@ -14,7 +14,7 @@ import AppKit
 /// every row does the same things in every style. Classic is the reference
 /// sidebar (4a); the design's Minimal and Compact are the others
 /// (Desktop Prototype, CHANGELOG 2026-11-11 (3)/(4)).
-enum SidebarStyle: String, CaseIterable, Sendable {
+enum SidebarStyle: String, CaseIterable, Sendable, Decodable {
     case classic, minimal, compact
 }
 
@@ -26,7 +26,7 @@ enum SidebarGrouping: String, CaseIterable, Sendable {
 }
 
 /// How large the sidebar's text is (`sidebar-text-size`), relative to the style.
-enum SidebarTextSize: String, CaseIterable, Sendable {
+enum SidebarTextSize: String, CaseIterable, Sendable, Decodable {
     case small, standard = "default", large
     var scale: CGFloat {
         switch self { case .small: 0.9; case .standard: 1; case .large: 1.15 }
@@ -36,7 +36,7 @@ enum SidebarTextSize: String, CaseIterable, Sendable {
 /// How strongly the second line reads (`sidebar-secondary-text`): folders,
 /// branches, ports, a quiet program. A waiting question and an error keep
 /// their status colours at every setting.
-enum SidebarSecondaryText: String, CaseIterable, Sendable {
+enum SidebarSecondaryText: String, CaseIterable, Sendable, Decodable {
     case soft, standard = "default", strong
     var color: NSColor {
         typealias T = Tako.LivingTokens

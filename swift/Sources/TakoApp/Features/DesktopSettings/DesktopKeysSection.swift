@@ -32,6 +32,10 @@ struct DesktopKeysSection: View {
     var body: some View {
         ScrollViewReader { proxy in
             VStack(alignment: .leading, spacing: 8) {
+                LeaderPresetControls(recorder: recorder, file: file) { start("leader") }
+                if case .conflict("leader", let trigger, let holder) = recorder.state {
+                    conflict(trigger: trigger, holder: holder)
+                }
                 HStack(spacing: 8) {
                     TextField("Action or shortcut: “split down”, “⇧⌘D”, “cmd+d”", text: $model.keysQuery)
                         .desktopField(palette)
@@ -83,7 +87,7 @@ struct DesktopKeysSection: View {
             }
             ForEach(actions) { action in
                 row(action).id(action.id)
-                if case .conflict(let target, let trigger, let holder) = recorder.state, target == action.id {
+                if case .conflict(let target, let trigger, let holder) = recorder.state, target == action.id, target != "leader" {
                     conflict(trigger: trigger, holder: holder)
                 }
             }

@@ -17,7 +17,7 @@ extension SessionSidebarView {
     func sessionRow(_ item: SessionSidebarItem, flatItems: [SessionSidebarItem],
                     workspace: SidebarStatusBucket.WorkspaceBadge?) -> some View {
         let flatIdx = flatItems.firstIndex(where: { $0.id == item.id }) ?? 0
-        let preferences = presentation.preferences
+        let preferences = sidebarPreferences
         return SessionSidebarRowView(
             item: item, index: flatIdx, selectedIndex: showsArrowCursor ? selectedIndex : -1,
             targetWindow: targetWindow, editingItemId: $editingItemId,
@@ -30,7 +30,8 @@ extension SessionSidebarView {
             },
             onClose: { store.closeTab(item: item, in: targetWindow) },
             style: preferences.sidebarStyle, workspace: workspace,
-            textSize: preferences.sidebarTextSize, secondaryText: preferences.sidebarSecondaryText
+            textSize: preferences.sidebarTextSize, secondaryText: preferences.sidebarSecondaryText,
+            pluginLayout: layout
         )
         .modifier(SidebarWorkspaceMoveModifier(item: item, workspaces: workspaceStore.workspaces,
             onMove: { store.moveTab($0, to: $1, around: targetWindow, workspaceStore: workspaceStore) },

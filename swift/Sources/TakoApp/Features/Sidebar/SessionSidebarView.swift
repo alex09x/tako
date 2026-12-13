@@ -27,6 +27,7 @@ struct SessionSidebarView: View {
     @ObservedObject var animState = LivingAnimationState.shared
     /// Sidebar counter settings (`sidebar-count-*`); the scheme comes from `.shellScheme()`.
     @ObservedObject var presentation = DesktopPresentation.shared
+    @ObservedObject var library = SidebarPlugins.shared
 
     typealias T = Tako.LivingTokens
 
@@ -91,14 +92,13 @@ struct SessionSidebarView: View {
 
     private var workspaceGroups: [SessionSidebarWorkspaceGroup] {
         store.workspaceGroups(for: targetWindow, workspaceStore: workspaceStore,
-                              ignoringWorkspaceCollapse: presentation.preferences.sidebarGrouping == .status)
+                              ignoringWorkspaceCollapse: sidebarPreferences.sidebarGrouping == .status)
     }
 
     /// The rows in the order shown, which the arrow keys walk.
     var items: [SessionSidebarItem] {
         let groups = workspaceGroups
-        guard presentation.preferences.sidebarGrouping == .status else { return groups.flatMap(\.items) }
-        return SidebarStatusBucket.buckets(from: groups).flatMap { $0.rows.map(\.item) }
+        return groupedRows(groups)?.flatMap { $0.rows.map(\.item) } ?? groups.flatMap(\.items)
     }
 
     private static func sessionCount(_ groups: [SessionSidebarWorkspaceGroup], _ items: [SessionSidebarItem]) -> Int {
@@ -140,7 +140,7 @@ struct SessionSidebarView: View {
         // suspended. Tab selection retains its existing terminal-focus policy.
         let groups = windowIsPresented ? workspaceGroups : []
         // Grouped by status, the arrow keys walk the rows in the order shown.
-        let buckets = presentation.preferences.sidebarGrouping == .status ? SidebarStatusBucket.buckets(from: groups) : nil
+        let buckets = groupedRows(groups)
         let flatItems = buckets.map { $0.flatMap { $0.rows.map(\.item) } } ?? groups.flatMap(\.items)
         let totalSessions = Self.sessionCount(groups, flatItems)
         let waitingCount = Self.attentionCount(groups, flatItems)
@@ -149,9 +149,10 @@ struct SessionSidebarView: View {
 
         VStack(spacing: 0) {
             headerView(sessionCount: totalSessions, attentionCount: waitingCount)
+            PluginIndicatorStrip(window: targetWindow, slot: "sidebar")
             searchBar
-            if SidebarChromeMetrics.showsSegments(style: presentation.preferences.sidebarStyle,
-                                                  grouping: presentation.preferences.sidebarGrouping) {
+            if SidebarChromeMetrics.showsSegments(style: sidebarPreferences.sidebarStyle,
+                                                   grouping: sidebarPreferences.sidebarGrouping) {
                 segmentsRow(attentionCount: waitingCount, counts: counts)
             }
 
@@ -165,6 +166,7 @@ struct SessionSidebarView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contextMenu {
                 Button("New Session") { store.createNewTab(in: targetWindow) }
+                SidebarPluginPicker()
                 Divider()
                 Toggle("Show Git Branch & Dirty Status", isOn: $store.optInGit)
                 Toggle("Show Listening TCP Ports", isOn: $store.optInPorts)
@@ -174,9 +176,9 @@ struct SessionSidebarView: View {
         // No rule on the trailing edge: the sidebar and the canvas are one
         // surface, the cards alone mark where the terminals begin.
         .background(backgroundColor)
-        .environment(\.sidebarStyle, presentation.preferences.sidebarStyle)
-        .onChange(of: presentation.preferences.sidebarLook) { _, _ in
-            store.dropHiddenAttentionFilter(presentation.preferences, for: targetWindow)
+        .environment(\.sidebarStyle, sidebarPreferences.sidebarStyle)
+        .onChange(of: sidebarPreferences.sidebarLook) { _, _ in
+            store.dropHiddenAttentionFilter(sidebarPreferences, for: targetWindow)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("SessionSidebar")
@@ -185,7 +187,7 @@ struct SessionSidebarView: View {
                 hostingWindow = containingWindow ?? NSApp?.keyWindow
             }
             followActiveTab()
-            store.dropHiddenAttentionFilter(presentation.preferences, for: targetWindow)
+            store.dropHiddenAttentionFilter(sidebarPreferences, for: targetWindow)
             if windowIsPresented && !(containingWindow?.firstResponder is Tako.SurfaceView) { isListFocused = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
@@ -305,7 +307,7 @@ struct SessionSidebarView: View {
                 // is unchanged, even when it is now given another style or a
                 // workspace badge: a new look builds the list anew. Row ids,
                 // which scrolling uses, stay the same.
-                .id(presentation.preferences.sidebarLook)
+                .id(sidebarPreferences.sidebarLook + String(layout?.hashValue ?? 0))
                 .background(SessionSidebarScrollerInstaller().frame(width: 0, height: 0))
             }
             .focusable()

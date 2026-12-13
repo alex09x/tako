@@ -97,7 +97,7 @@ extension BaseTerminalController {
                 ratio: 0.5, left: before ? node : root, right: before ? root : node)), zoomed: nil)
         } else { next = .init(view: surface) }
         floatingCanvas.dropTarget = nil
-        floatingCanvas.tiledIds.insert(surface.id)
+        floatingCanvas.joinGrid(surface.id)
         replaceSurfaceTree(next, moveFocusTo: surface, undoAction: "Move Terminal")
         floatingCanvas.sync(with: next, fallbackSize: estimatedFloatingCanvasSize())
         revealAndFocusFloatingPane(surface)

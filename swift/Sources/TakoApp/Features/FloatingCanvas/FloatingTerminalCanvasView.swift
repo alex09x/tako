@@ -59,6 +59,8 @@ struct FloatingTerminalCanvasView: View {
                                 )
                                 FloatingPaneWindowView(
                                     surfaceView: surfaceView,
+                                    pluginSource: controller.focusedSurface.flatMap { $0.pluginCard == nil ? $0 : nil }
+                                        ?? controller.surfaceTree.first { $0.id == surfaceView.pluginCard?.owner },
                                     crab: surfaceView.crab,
                                     pane: pane,
                                     isTiled: store.isTiled(pane.surfaceId),
@@ -192,6 +194,7 @@ private struct FloatingPaneWindowView: View {
     @Environment(\.takoLastFocusedSurface) private var lastFocusedSurface
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var surfaceView: Tako.SurfaceView
+    let pluginSource: Tako.SurfaceView?
     @ObservedObject var crab: Tako.CrabTracker
     @ObservedObject private var animationState = LivingAnimationState.shared
     let pane: FloatingPaneState
@@ -267,6 +270,11 @@ private struct FloatingPaneWindowView: View {
             .environment(\.colorScheme, CardHeaderPalette.of(surfaceView).isLight ? .light : .dark)
 
             Tako.InspectableSurface(surfaceView: surfaceView, isSplit: false)
+                .background {
+                    if let card = surfaceView.pluginCard, !card.pinned, let pluginSource {
+                        PluginDirectoryFollower(card: surfaceView, source: pluginSource)
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(EdgeInsets(top: FloatingPaneGeometry.bodyInsets.top,
                                     leading: FloatingPaneGeometry.bodyInsets.left,

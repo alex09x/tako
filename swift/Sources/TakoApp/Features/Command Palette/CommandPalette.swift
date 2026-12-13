@@ -1,3 +1,9 @@
+// Tako — terminal panel plugins
+// Copyright (c) 2026 Alexander Panasenko
+// Contact: alex@prod.codes
+// Author: https://prod.codes/about/
+// Project: https://github.com/alex09x/tako
+// SPDX-License-Identifier: MIT
 import SwiftUI
 
 struct CommandPaletteView: View {
@@ -44,11 +50,14 @@ struct CommandPaletteView: View {
                 colorMatchScore(for: $0.leadingColor, query: query) > 0
             }
 
-            // Sort by color match score (higher scores first), then maintain original order
+            // A command name outranks an incidental match in a pane's working directory.
             return filtered.sorted { a, b in
                 let scoreA = colorMatchScore(for: a.leadingColor, query: query)
                 let scoreB = colorMatchScore(for: b.leadingColor, query: query)
-                return scoreA > scoreB
+                if scoreA != scoreB { return scoreA > scoreB }
+                let prefixA = a.title.lowercased().hasPrefix(query.lowercased())
+                let prefixB = b.title.lowercased().hasPrefix(query.lowercased())
+                return prefixA && !prefixB
             }
         }
     }
@@ -64,7 +73,6 @@ struct CommandPaletteView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TUIHeader(title: "Commands")
             CommandPaletteQuery(query: $rawQuery) { event in
                 switch event {
                 case .exit:
@@ -114,7 +122,7 @@ struct CommandPaletteView: View {
                 }
             }
 
-            TUIRule()
+            Divider()
 
             CommandTable(
                 options: filteredOptions,
@@ -127,27 +135,21 @@ struct CommandPaletteView: View {
                     option.action()
             }
 
-            TUIRule()
-            Text("↑↓ select · ⏎ run · esc")
-                .font(TUIFont.regular)
-                .foregroundStyle(Color(nsColor: TakoTUI.dim))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+            Divider()
+            HStack(spacing: 6) {
+                PaletteKeycap(text: "↑↓")
+                Text("Navigate")
+                PaletteKeycap(text: "↵")
+                Text("Run")
+                Spacer()
+                Text("\(filteredOptions.count) matches").monospacedDigit()
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            .padding(.horizontal, 14).padding(.vertical, 9)
         }
-        .frame(maxWidth: 560)
-        // Drawn as the terminal UI is (see `TakoTUI`): Ink, a frame from
-        // Rust to Ember with corners of half a cell.
-        .background(Color(nsColor: TakoTUI.ink))
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-        .overlay(
-            RoundedRectangle(cornerRadius: 4)
-                .stroke(LinearGradient(colors: [Color(nsColor: TakoTUI.rust), Color(nsColor: TakoTUI.ember)],
-                                       startPoint: .leading, endPoint: .trailing), lineWidth: 1.25)
-        )
-        .shadow(color: .black.opacity(0.45), radius: 24, x: 0, y: 12)
+        .frame(maxWidth: 600)
+        .modifier(PaletteChrome())
         .padding()
-        .environment(\.colorScheme, .dark)
-        .tint(Color(nsColor: TakoTUI.ember))
         .onChange(of: isPresented) { newValue in
             if !newValue {
                 // This is optional, since most of the time
@@ -222,13 +224,12 @@ private struct CommandPaletteQuery: View {
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
 
-            HStack(spacing: 0) {
-                Text("› ")
-                    .font(TUIFont.bold)
-                    .foregroundStyle(Color(nsColor: TakoTUI.claw))
-            TextField("", text: $query, prompt: Text("Run a command…").foregroundColor(Color(nsColor: TakoTUI.dim)))
-                .font(TUIFont.regular)
-                .foregroundStyle(Color(nsColor: TakoTUI.bright))
+            HStack(spacing: 12) {
+                Image(systemName: "chevron.right.2")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Color(nsColor: Tako.LivingTokens.ember))
+            TextField("Commands", text: $query, prompt: Text("Search commands, plugins and panes…"))
+                .font(.system(size: 16, weight: .medium))
                 .textFieldStyle(.plain)
                 .focused($isTextFieldFocused)
                 .onChange(of: isTextFieldFocused) { focused in
@@ -249,9 +250,10 @@ private struct CommandPaletteQuery: View {
                         isTextFieldFocused = true
                     }
                 }
+                PaletteKeycap(text: "esc").foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 10)
-            .frame(height: 34)
+            .padding(.horizontal, 16)
+            .frame(height: 54)
         }
     }
 }
@@ -266,14 +268,14 @@ private struct CommandTable: View {
     var body: some View {
         if options.isEmpty {
             Text("No matches")
-                .font(TUIFont.regular)
-                .foregroundStyle(Color(nsColor: TakoTUI.dim))
+                .font(.body)
+                .foregroundStyle(.secondary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
         } else {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
+                    LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(options.enumerated()), id: \.1.id) { index, option in
                             CommandRow(
                                 option: option,
@@ -293,9 +295,9 @@ private struct CommandTable: View {
                             }
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(7)
                 }
-                .frame(maxHeight: 260)
+                .frame(maxHeight: 340)
                 .onChange(of: selectedIndex) { _ in
                     guard let selectedIndex,
                           selectedIndex < options.count else { return }

@@ -13,6 +13,7 @@ import TakoCoreUI
 import TakoKit
 
 struct TerminalCommandPaletteView: View {
+    @ObservedObject private var pluginStore = PanelPlugins.shared
     /// The surface that this command palette represents.
     let surfaceView: Tako.SurfaceView
 
@@ -57,7 +58,10 @@ struct TerminalCommandPaletteView: View {
                 // Has to be on queue because onChange happens on a user-interactive
                 // thread and Xcode is mad about this call on that.
                 DispatchQueue.main.async {
-                    surfaceView.window?.makeFirstResponder(surfaceView)
+                    // A command may have handed the keyboard to a confirmation dialog.
+                    guard let window = surfaceView.window,
+                          !(window.firstResponder is TerminalDialogView) else { return }
+                    window.makeFirstResponder(surfaceView)
                 }
             }
         }
@@ -70,7 +74,9 @@ struct TerminalCommandPaletteView: View {
         // Sort them. We replace ":" with a character that sorts before space
         // so that "Foo:" sorts before "Foo Bar:". Use sortKey as a tie-breaker
         // for stable ordering when titles are equal.
-        options.append(contentsOf: (jumpOptions + terminalOptions + commandActionOptions + commandHistoryOptions + projectActionOptions).sorted { a, b in
+        let plugins = pluginStore.commands(for: surfaceView)
+        let builtins = jumpOptions + terminalOptions + commandActionOptions + commandHistoryOptions + projectActionOptions
+        options.append(contentsOf: (plugins + builtins).sorted { a, b in
             let aNormalized = a.title.replacingOccurrences(of: ":", with: "\t")
             let bNormalized = b.title.replacingOccurrences(of: ":", with: "\t")
             let comparison = aNormalized.localizedCaseInsensitiveCompare(bNormalized)

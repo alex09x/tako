@@ -94,6 +94,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
 
     @State private var fullscreenRevision: Int = 0
     @StateObject private var windowPresentation = TerminalWindowPresentation()
+    @ObservedObject private var plugins = PanelPlugins.shared
 
     // This seems like a crutch after switching from SwiftUI to AppKit lifecycle.
     @FocusState private var focused: Bool
@@ -120,6 +121,12 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             ErrorView()
         case .ready:
             let _ = fullscreenRevision
+            let canvas = (viewModel as? BaseTerminalController)?.usesFloatingCanvas == true
+            let owner: Tako.SurfaceView? = canvas ? nil : (viewModel.surfaceTree.first(where: { plugins.pinned.contains($0.id) })
+                ?? commandPaletteSurface ?? viewModel.surfaceTree.first(where: { _ in true }))
+            let manager = owner.map { plugins.managers.contains($0.id) } ?? false
+            let docked = owner.map { plugins.panels($0.id, floating: false) } ?? []
+            let floating = owner.map { plugins.panels($0.id, floating: true) } ?? []
             let ignoresTopSafeArea = (viewModel is BaseTerminalController || tako.config.macosTitlebarStyle == .hidden)
                 && SessionSidebarChrome.ignoresTopSafeArea(for: viewModel.containingWindow)
             ZStack {
@@ -189,8 +196,27 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                         .onChange(of: cellSize) { handleCellSizeChange($0) }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                    .overlay {
+                        if let owner {
+                            ForEach(floating) { item in
+                                PluginPanel(surface: owner, engine: plugins, plugin: item, floating: true,
+                                            windowVisible: windowPresentation.isVisible)
+                                    .id(owner.id.uuidString + item.id)
+                            }
+                        }
+                    }
+                    if let owner, manager || !docked.isEmpty {
+                        PluginDock(owner: owner, engine: plugins, panels: docked,
+                                   manager: manager, visible: windowPresentation.isVisible)
+                            .id(owner.id)
+                    }
                 }
 
+                if let active = commandPaletteSurface {
+                    LeaderHints(surface: active)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                        .allowsHitTesting(false)
+                }
                 if viewModel.findAllIsShowing {
                     FindAllView(
                         search: tako.crossSessionSearch,
@@ -198,7 +224,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                         backgroundColor: tako.config.backgroundColor)
                 }
 
-                if let surfaceView = commandPaletteSurface {
+                if let surfaceView = commandPaletteSurface ?? viewModel.surfaceTree.first(where: { _ in true }) {
                     TerminalCommandPaletteView(
                         surfaceView: surfaceView,
                         isPresented: $viewModel.commandPaletteIsShowing,

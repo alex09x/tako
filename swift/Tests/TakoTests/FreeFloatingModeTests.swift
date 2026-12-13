@@ -13,6 +13,25 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct FreeFloatingModeTests {
+    @Test func returningOverlaySharesTheGridWithTheMaximizedTerminal() throws {
+        let (store, views, _) = try panes()
+        let canvas = CGSize(width: 1000, height: 700)
+        let terminal = views[0].id, panel = views[1].id, free = views[2].id
+        store.toggleFloating(panel, in: canvas)
+        store.toggleFloating(free, in: canvas)
+        store.toggleMaximize(terminal, in: canvas)
+        store.toggleMaximize(panel, in: canvas)
+        #expect(store.state(for: terminal)?.mode == .maximized)
+        store.toggleFloating(panel, in: canvas)
+        #expect(store.isTiled(panel) && store.isTiled(terminal))
+        #expect(!store.isTiled(free))
+        #expect(store.state(for: terminal)?.mode == .normal)
+        #expect(store.state(for: terminal)?.restoreMode == .normal)
+        let first = store.presentedFrame(of: terminal, in: canvas)
+        let second = store.presentedFrame(of: panel, in: canvas)
+        #expect(first.width > 0 && second.width > 0 && first.maxX <= second.minX)
+    }
+
     private func panes() throws -> (FloatingCanvasStore, [Tako.SurfaceView], SplitTree<Tako.SurfaceView>) {
         let app = Tako.App()
         let a = Tako.SurfaceView(app), b = Tako.SurfaceView(app), c = Tako.SurfaceView(app)

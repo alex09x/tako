@@ -244,6 +244,10 @@ run(["mitts", "build", "--release", "--manifest-path", "takoctl/Cargo.toml"], "b
 shutil.copy("takoctl/target/release/takoctl", os.path.join(macos, "takoctl"))
 # Scripts belong in sealed Resources rather than the signed Mach-O directory.
 shutil.copy("scripts/tako-hook.py", os.path.join(res, "tako-hook.py"))
+panels = os.path.join(res, "PanelPlugins")
+plugin_excludes = shutil.ignore_patterns("tests", ".*")
+shutil.copytree("plugins", panels, ignore=plugin_excludes)
+shutil.copytree("examples/git-review", os.path.join(panels, "git-review"), ignore=plugin_excludes)
 # Upstream's interface files: the menu bar, the window styles, and the
 # scripting definition. Their Swift loads these by name, so they ship
 # compiled into Resources exactly as its Xcode target does.

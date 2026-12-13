@@ -197,7 +197,9 @@ extension Tako.TabBarView {
     }
 
     func titleFor(_ window: NSWindow) -> String {
-        Tako.titleFor(window)
+        let title = Tako.titleFor(window)
+        let tags = PluginIndicators.shared.values(window, slot: "tab").map(\.text)
+        return tags.isEmpty ? title : tags.joined(separator: " ") + " · " + title
     }
 
     func surfaces(in window: NSWindow) -> [Tako.SurfaceView] {

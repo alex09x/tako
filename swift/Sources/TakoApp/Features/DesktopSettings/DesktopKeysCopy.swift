@@ -79,6 +79,7 @@ enum DesktopKeysCopy {
     static func searchTexts(_ action: String, current: String?) -> [String] {
         var texts = [title(action), action, KeybindRegistry.allActions.first { $0.id == action }?.title ?? ""]
         var triggers: [String] = []
+        if action == "leader" { triggers.append(LeaderPreset.standard.rawValue); texts.append(LeaderPreset.standard.label) }
         if let builtin = KeybindRegistry.defaultShortcut(for: action) {
             texts.append(KeybindRegistry.format(shortcut: builtin))
             triggers.append(trigger(for: builtin))

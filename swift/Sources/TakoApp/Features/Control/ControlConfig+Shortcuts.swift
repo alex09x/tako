@@ -22,7 +22,8 @@ extension ControlConfig {
             let action = try Self.shortcutAction(args)
             guard let trigger = args["trigger"]?.string, !trigger.isEmpty,
                   !trigger.contains("\n"), !trigger.contains("="),
-                  Tako.MenuShortcutManager.MenuShortcutKey(trigger: trigger) != nil else {
+                  (action == "leader" ? LeaderPreset.valid(trigger) :
+                    Tako.MenuShortcutManager.MenuShortcutKey(trigger: trigger) != nil) else {
                 throw ControlError(.invalid, "\"\(args["trigger"]?.string ?? "")\" is not a key chord (e.g. cmd+shift+k)")
             }
             if args["force"] != .bool(true), let other = file.findConflict(for: trigger, targetAction: action) {
@@ -65,7 +66,8 @@ extension ControlConfig {
     func shortcutEntry(_ action: String) -> [String: JSON] {
         let item = KeybindRegistry.actionItem(for: action)
         let custom = file.customOverrides[KeybindConfigFile.canonicalActionName(action)]
-        let fallback = KeybindRegistry.defaultShortcut(for: action).map(KeybindRegistry.trigger(for:))
+        let fallback = action == "leader" ? LeaderPreset.standard.rawValue :
+            KeybindRegistry.defaultShortcut(for: action).map(KeybindRegistry.trigger(for:))
         return [
             "action": .string(item.id),
             "title": .string(item.title),

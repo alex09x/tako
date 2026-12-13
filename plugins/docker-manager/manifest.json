@@ -1,0 +1,14 @@
+{
+  "id": "docker-manager",
+  "name": "Docker Manager",
+  "apiVersion": 2,
+  "source": "web",
+  "presentation": "right",
+  "permissions": {
+    "exec": {
+      "docker": "/usr/local/bin/docker",
+      "brew": "/opt/homebrew/bin/docker",
+      "desktop": "/Applications/Docker.app/Contents/Resources/bin/docker"
+    }
+  }
+}

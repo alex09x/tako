@@ -79,7 +79,7 @@ extension Tako {
 
         /// Which of the overlays that cover the pane show: a file's, a review's.
         private var coveringOverlays: [Bool] {
-            [overlayStore.overlay(for: surfaceView.id).map { $0.splitDirection == nil } ?? false,
+            [overlayStore.overlay(for: surfaceView.id) != nil,
              diffReviewStore.session(for: surfaceView.id) != nil]
         }
 
@@ -92,6 +92,13 @@ extension Tako {
                     }
                     SurfaceWrapper(surfaceView: surfaceView, isSplit: isSplit)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .opacity(surfaceView.pluginCard == nil ? 1 : 0)
+                        .allowsHitTesting(surfaceView.pluginCard == nil)
+                        .overlay {
+                            if let card = surfaceView.pluginCard {
+                                PluginCardBody(surface: surfaceView, card: card)
+                            }
+                        }
                 }
                 VStack(spacing: 4) {
                     BroadcastInputBannerView(paneId: surfaceView.id)
@@ -115,7 +122,8 @@ extension Tako {
                             .padding(8)
                     }
                 }
-                if let overlay = overlayStore.overlay(for: surfaceView.id), overlay.splitDirection == nil {
+                // A split already owns its own surface. Its direction only records how it opened.
+                if let overlay = overlayStore.overlay(for: surfaceView.id) {
                     ArtifactOverlayView(overlay: overlay, surfaceView: surfaceView)
                         .transition(.opacity)
                 }

@@ -1,0 +1,16 @@
+{
+  "id": "git-review",
+  "name": "Git Review",
+  "source": "web",
+  "module": "main.js",
+  "presentation": "overlay",
+  "apiVersion": 2,
+  "leader": "g>r",
+  "permissions": {
+    "exec": {
+      "git": "/usr/bin/git"
+    },
+    "workspaces": true,
+    "openDirectory": true
+  }
+}

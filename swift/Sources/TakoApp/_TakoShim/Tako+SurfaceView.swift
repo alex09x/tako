@@ -21,6 +21,7 @@ extension Tako {
         /// Identity carried across a layout restore (see the Codable
         /// conformance below); nil for a surface created fresh.
         public var restoredID: String?
+        @Published var pluginCard: PluginCard?
         public typealias ID = UUID
 
         public let id: UUID
@@ -191,6 +192,7 @@ extension Tako {
             let inherited = baseConfig?.workingDirectory
                 ?? (inheritWorkingDirectory ? Tako.focusedWorkingDirectory : nil)
                 ?? app.map { Tako.resolvedWorkingDirectory($0.config) }
+            if let card = baseConfig?.pluginCard { preparePluginCard(card, directory: inherited); return }
             setupCoreAndPty(workingDir: inherited, restoring: baseConfig?.restoredSnapshot,
                             restored: baseConfig?.isRestored ?? false,
                             hadPersistentSession: baseConfig?.hadPersistentSession ?? false,
@@ -211,14 +213,16 @@ extension Tako {
             nil
         }
 
-        public enum CodingKeys: String, CodingKey { case id, pwd, persistent }
+        public enum CodingKeys: String, CodingKey { case id, pwd, persistent, pluginCard }
 
         public required convenience init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             let savedID = try? container.decode(String.self, forKey: .id)
             let savedPwd = try? container.decode(String.self, forKey: .pwd)
             let persistent = (try? container.decode(Bool.self, forKey: .persistent)) ?? false
-            let (app, base, uuid) = Self.decodeRestorationConfig(savedID: savedID, savedPwd: savedPwd, persistent: persistent)
+            let (app, initial, uuid) = Self.decodeRestorationConfig(savedID: savedID, savedPwd: savedPwd, persistent: persistent)
+            var base = initial
+            base.pluginCard = try container.decodeIfPresent(PluginCard.self, forKey: .pluginCard)
             self.init(app, baseConfig: base, uuid: uuid)
             self.restoredID = savedID
         }
@@ -381,6 +385,11 @@ extension Tako {
 
         @objc override public func insertInputText(_ text: String) {
             insertInputText(text, isBroadcastRecipient: false)
+        }
+
+        override open func mouseDown(with event: NSEvent) {
+            if previewDocumentClick(event) { return }
+            super.mouseDown(with: event)
         }
 
         override open func keyDown(with event: NSEvent) {

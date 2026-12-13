@@ -151,7 +151,13 @@ extension Tako.TabBarView {
         let metaWidth = metaText.map { pillMetaWidth($0, style: metaStyle) } ?? 0
         let titleStartX = rect.minX + 29 + borderInset // (8 + border) + 14 (ring S) + 7 (gap)
         let availableForTitleAndMeta = rect.width - (29 + borderInset) - (9 + borderInset) - rightExtra
-        let includesMeta = metaText != nil && (availableForTitleAndMeta - (metaWidth + 7) >= fullTitleWidth - 1.5)
+        // Keep the percentage visible even when a long command needs truncation.
+        let includesMeta: Bool
+        if case .progress = state {
+            includesMeta = metaText != nil && availableForTitleAndMeta >= metaWidth
+        } else {
+            includesMeta = metaText != nil && availableForTitleAndMeta - (metaWidth + 7) >= fullTitleWidth - 1.5
+        }
         let maxTitleWidth = availableForTitleAndMeta - (includesMeta ? (metaWidth + 7) : 0)
 
         if maxTitleWidth > 8 {

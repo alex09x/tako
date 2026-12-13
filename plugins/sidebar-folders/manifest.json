@@ -1,0 +1,14 @@
+{
+  "id": "sidebar-folders",
+  "name": "Folders",
+  "source": "sidebar",
+  "apiVersion": 2,
+  "sidebar": {
+    "groupBy": "directory",
+    "style": "minimal",
+    "textSize": "large",
+    "accent": "#9580FF",
+    "gap": 6,
+    "radius": 12
+  }
+}

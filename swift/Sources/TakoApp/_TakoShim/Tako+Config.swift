@@ -70,6 +70,7 @@ extension Tako {
         /// consulted by `keyboardShortcut(for:)` before the hardcoded
         /// defaults below.
         var keybindOverrides: [String: KeybindOverride] = [:]
+        var leaderPreset: LeaderPreset? = .standard
 
         /// Transparency ratio for window background (0.0 translucent to 1.0 opaque).
         open var backgroundOpacity: Double {
@@ -111,6 +112,7 @@ extension Tako {
                 self.theme = TerminalTheme.loadUserConfig(darkAppearance: TakoSystemAppearance.isDark)
             }
             if let storage = TakoKit.configStorage(config) {
+                self.leaderPreset = LeaderPreset.specialBinding(storage.keybindLines)
                 self.keybindOverrides = Self.parseKeybindOverrides(storage.keybindLines)
                 self.triggers = storage.triggerLines.compactMap { TerminalRegexTrigger.parse(line: $0) }
                 self.snapshotRedactionPatterns = storage.snapshotRedactionPatternLines.compactMap {
@@ -140,6 +142,7 @@ extension Tako {
                 self.theme = TerminalTheme.loadUserConfig(darkAppearance: TakoSystemAppearance.isDark)
             }
             if let storage = TakoKit.configStorage(config) {
+                self.leaderPreset = LeaderPreset.specialBinding(storage.keybindLines)
                 self.keybindOverrides = Self.parseKeybindOverrides(storage.keybindLines)
                 self.triggers = storage.triggerLines.compactMap { TerminalRegexTrigger.parse(line: $0) }
                 self.snapshotRedactionPatterns = storage.snapshotRedactionPatternLines.compactMap {
@@ -147,6 +150,7 @@ extension Tako {
                 }
                 SessionSnapshotRedactor.shared.setPatterns(storage.snapshotRedactionPatternLines)
             } else {
+                self.leaderPreset = .standard
                 self.keybindOverrides = [:]
                 self.triggers = []
                 self.snapshotRedactionPatterns = []

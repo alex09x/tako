@@ -121,7 +121,7 @@ extension TerminalSettingsDialog {
                     shortcutDisplay = KeybindRegistry.format(shortcut: def)
                     isCustom = false
                 } else {
-                    shortcutDisplay = "—"
+                    shortcutDisplay = item.id == "leader" ? LeaderPreset.standard.label : "—"
                     isCustom = false
                 }
 

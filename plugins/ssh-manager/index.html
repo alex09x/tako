@@ -1,0 +1,158 @@
+<!-- Tako · SSH Manager | Copyright (c) 2026 Alexander Panasenko
+Contact: alex@prod.codes | Author: https://prod.codes/about/
+Project: https://github.com/alex09x/tako | SPDX-License-Identifier: MIT -->
+<style>
+:root{color-scheme:dark;--ink:#f1ebe3;--dim:#afa49e;--hot:#ff8759;--ok:#88daa3;--line:#ffffff16}
+*{box-sizing:border-box}
+body{background:#161413;color:var(--ink);margin:0;font:13px/1.5 system-ui}
+main{max-width:1080px;margin:auto;padding:16px}
+header{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:18px;letter-spacing:-.4px;flex:1;margin:0}
+small,#summary{color:var(--dim);font:11px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+#summary{margin:10px 0;color:var(--hot)}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);background:#ffffff08;border-radius:7px;padding:6px 10px}
+button{cursor:pointer;font-size:12px}button:hover,button.on{background:#f4581c21;color:var(--hot);border-color:#f4581c66}
+input{width:100%;padding:9px 12px}
+:focus-visible{outline:2px solid var(--hot)}
+#list{display:grid;gap:8px}
+article nav{align-items:center}
+button.star{margin-left:auto;width:128px;line-height:19px}
+button.star.on{color:#ffbe64;background:#ffbe6412;border-color:#ffbe6455}
+#editor{padding:14px;background:#211d1b;border-radius:10px;border:1px solid var(--line);margin:12px 0}
+#editor label{display:block;color:var(--dim);margin:8px 0}
+#editor input{color:var(--ink);margin-top:4px}
+#editor nav{margin-top:14px}
+.primary{background:var(--hot);color:#20120b;font-weight:600}
+#problem{color:#ff9976}
+[hidden]{display:none!important}
+article,pre{border:1px solid var(--line);border-radius:11px;padding:14px;background:#201d1b;min-width:0;overflow-wrap:anywhere}
+article{display:flex;flex-direction:column;gap:6px}
+b{font-size:14px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
+em{font:600 11px ui-monospace;color:var(--ok);text-transform:uppercase}
+em.warn{color:var(--hot)}
+pre{white-space:pre-wrap;max-height:48vh;overflow:auto;font:12px/1.6 ui-monospace}
+pre:empty{display:none}
+progress{width:100%;accent-color:var(--hot)}
+</style>
+<main>
+<header><h1>SSH Manager</h1></header>
+<form id="editor" hidden>
+<b id="heading">New connection</b>
+<label>Name<input id="label" required maxlength="64" placeholder="Staging" autocomplete="off"></label>
+<label>Host or SSH alias<input id="host" required maxlength="220" placeholder="server.example.com" autocomplete="off"></label>
+<label>User<input id="user" maxlength="64" placeholder="SSH default" autocomplete="off"></label>
+<label>Port<input id="port" type="number" min="1" max="65535" placeholder="SSH default" autocomplete="off"></label>
+<small>Saved in Tako only. SSH config and keys stay unchanged.</small>
+<div role="alert" id="problem"></div>
+<nav><button class="primary" type="submit">Save</button><button type="button" id="cancel">Cancel</button><button type="button" id="del">Delete</button></nav>
+</form>
+<input type="search" placeholder="Filter…" aria-label="Filter">
+<nav id="tools"></nav><div id="summary" role="status">Loading…</div>
+<pre></pre><div id="list"></div>
+</main>
+<script>
+const $=q=>document.querySelector(q), summary=$('#summary'), list=$('#list'), search=$('input[type=search]'), detail=$('pre')
+function el(parent,tag,text=''){
+ const n=document.createElement(tag);n.textContent=text;parent.append(n);return n
+}
+function button(parent,label,action){
+ const b=el(parent,'button',label)
+ b.onclick=async()=>{b.disabled=true;try{await action()}catch(e){detail.textContent=String(e)}finally{b.disabled=false}}
+ return b
+}
+const matches=s=>s.toLowerCase().includes(search.value.trim().toLowerCase())
+search.oninput=()=>render()
+
+let hosts=[],pinned=new Set(),saved=[],editing=null
+const editor=$('#editor')
+const valid=s=>/^(?:[a-zA-Z0-9_][\w.-]*@)?[a-zA-Z0-9_][a-zA-Z0-9._:-]{0,253}$/.test(s)
+search.placeholder='Filter or type user@host'
+function render(){
+ list.replaceChildren()
+ const entered=search.value.trim()
+ const records=new Map(saved.map(r=>[r.id,r]))
+ const all=[...new Set([...hosts,...pinned,...records.keys()])].filter(name=>{
+  const record=records.get(name)
+  if(!record)return matches(name)
+  return matches([record.title,record.fields.host,record.fields.user,record.fields.port,
+   record.args.at(-1),hosts.includes(name)?name:''].join(' '))
+ })
+ if(valid(entered)&&!all.length)all.push(entered)
+ summary.textContent=hosts.length+' SSH aliases · '+saved.length+' saved · '+(pinned.size+saved.filter(r=>r.marked).length)+' in palette'
+ for(const name of all){
+  const record=records.get(name),marked=record?.marked??pinned.has(name)
+  const title=record?.title??name
+  const {host,user,port}=record?.fields??splitHost(name)
+  const address=(user?user+'@':'')+host+(port?' · '+port:'')
+  const card=el(list,'article')
+  el(card,'em',record?'Saved in Tako':hosts.includes(name)?'SSH config':'Quick connect')
+  el(card,'b',title)
+  if(title!==address)el(card,'small',address)
+  const actions=el(card,'nav')
+  button(actions,'Connect',async()=>{detail.textContent='';await tako.terminal('ssh',record?.args??['--',name])})
+  button(actions,'Edit',()=>edit(name,record))
+  const star=button(actions,marked?'★ In palette':'☆ Add to palette',async()=>{
+   if(record)saved=await tako.saveItem({...record,marked:!marked})
+   else pinned=new Set((await tako.mark(name,!marked)).filter(valid))
+   render()
+  })
+  star.title=(marked?'Remove from palette · ':'Add to palette · ')+title
+  star.setAttribute('aria-label',star.title)
+  star.setAttribute('aria-pressed',String(marked))
+  star.className=marked?'star on':'star'
+  star.disabled=name.length>256
+ }
+ if(!all.length)el(list,'small',entered?'Enter an SSH alias or user@host':'Type a host above or define Host aliases in ~/.ssh/config.')
+}
+async function refresh(){
+ saved=await tako.savedItems()
+ pinned=new Set((await tako.marks()).filter(valid))
+ const result=await tako.exec('aliases')
+ hosts=[...new Set(result.stdout.split(/\s+/).filter(valid))]
+ render()
+}
+function splitHost(name){
+ const [user,host]=name.includes('@')?name.split('@'):['',name]
+ return {user,host,port:''}
+}
+function closeEditor(){
+ editor.hidden=true;editing=null;list.hidden=false;search.hidden=false;summary.hidden=false
+}
+function edit(name='',record){
+ editing={id:name||'local/'+crypto.getRandomValues(new Uint32Array(4)).join('-'),record}
+ $('#heading').textContent=name?'Edit connection':'New connection'
+ $('#label').value=record?.title??name
+ const fields=record?.fields??splitHost(name)
+ for(const k of ['host','user','port'])$('#'+k).value=fields[k]
+ $('#del').hidden=!record
+ $('#del').textContent=hosts.includes(name)?'Reset to config':'Delete'
+ $('#problem').textContent=''
+ list.hidden=true;search.hidden=true;summary.hidden=true;editor.hidden=false
+ $('#label').focus()
+}
+$('#cancel').onclick=closeEditor
+$('#del').onclick=async()=>{
+ if(!$('#del').textContent.startsWith('Confirm ')){$('#del').textContent='Confirm '+$('#del').textContent;return}
+ try{saved=await tako.removeItem(editing.id);search.value='';closeEditor();render()}catch(e){$('#problem').textContent=String(e)}
+}
+editor.onsubmit=async event=>{
+ event.preventDefault()
+ const {id,record}=editing
+ const [title,host,user,port]=['label','host','user','port'].map(k=>$('#'+k).value.trim())
+ const fail=text=>$('#problem').textContent=text
+ if(!title||!valid(host)||host.includes('@')||user&&!/^[a-zA-Z0-9_][\w.-]*$/.test(user))return fail('Check the name, host and user.')
+ if(port&&!/^[0-9]{1,5}$/.test(port))return fail('Use a port from 1 to 65535.')
+ if(saved.some(r=>r.id!==id&&r.title===title)||[...hosts,...pinned].some(k=>k!==id&&k===title))return fail('This name is already in use.')
+ const args=[...(port?['-p',port]:[]),'--',(user?user+'@':'')+host]
+ if(args.at(-1).length>256)return fail('Host and user are too long.')
+ try{
+  saved=await tako.saveItem({id,title,fields:{host,user,port},marked:record?.marked??pinned.has(id),args})
+  pinned.delete(id);search.value='';closeEditor();render()
+ }catch(e){fail(String(e))}
+}
+button($('header'),'+ New connection',()=>edit()).className='primary'
+button($('header'),'Refresh',refresh)
+refresh().catch(e=>detail.textContent=String(e))
+
+</script>

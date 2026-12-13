@@ -29,6 +29,7 @@ struct FloatingPaneMenu {
     var close: () -> Void
     /// «Rename…»: the pane's own name (PaneTitleStore).
     var rename: () -> Void = {}
+    var pluginActions: () -> [NSMenuItem] = { [] }
 
     /// Free floating: not in a grid cell, so nothing to split beside.
     private var isFree: Bool { !isTiled }
@@ -41,7 +42,7 @@ struct FloatingPaneMenu {
         let down = Self.item("Split Down", binding: "new_split:down", id: "FloatingPaneMenuSplitDown") { split(.down) }
         right.isEnabled = !isFree
         down.isEnabled = !isFree
-        return [
+        return pluginActions() + [
             Self.item("Rename…", binding: "", id: "FloatingPaneMenuRename", run: rename), .separator(),
             right, down, .separator(),
             Self.item(maximizeTitle, binding: "", id: "FloatingPaneMenuMaximize", run: toggleMaximize),

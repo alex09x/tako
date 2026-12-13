@@ -105,7 +105,7 @@ extension SessionSidebarView {
     // MARK: Search
 
     /// The style's search field, segments and headings (`sidebar-style`).
-    var chrome: SidebarChromeMetrics { .of(DesktopPresentation.shared.preferences.sidebarStyle) }
+    var chrome: SidebarChromeMetrics { .of(sidebarPreferences.sidebarStyle) }
 
     var searchBar: some View {
         let chrome = chrome

@@ -1,0 +1,18 @@
+{
+  "id": "ssh-manager",
+  "name": "SSH Manager",
+  "apiVersion": 2,
+  "source": "web",
+  "programs": {
+    "aliases": ["/usr/bin/awk","BEGIN { f=ENVIRON[\"HOME\"] \"/.ssh/config\"; while ((getline line < f)>0) { sub(/#.*/, \"\", line); sub(/^[ \\t]*/, \"\", line); sub(/[ \\t]*=[ \\t]*/, \" \", line); n=split(line,a,/[ \\t]+/); if(tolower(a[1])==\"host\") for(i=2;i<=n;i++) print a[i] } exit }"]
+  },
+  "presentation": "right",
+  "palette": [
+    { "title": "SSH {mark}", "terminal": "ssh", "args": ["--", "{mark}"], "savedItems": true }
+  ],
+  "permissions": {
+    "terminal": {
+      "ssh": "/usr/bin/ssh"
+    }
+  }
+}

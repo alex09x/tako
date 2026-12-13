@@ -90,6 +90,14 @@ extension FloatingCanvasStore {
 
     // MARK: - Grid ⇄ free floating
 
+    /// Rejoining does not add a leaf, so sync's new-split path won't unzoom the grid.
+    func joinGrid(_ surfaceId: UUID) {
+        tiledIds.insert(surfaceId)
+        var next = panes
+        returnMaximizedTilesToGrid(&next)
+        panes = next
+    }
+
     /// Detaches a grid pane to free floating at its preferred rectangle (kept across
     /// tile/float round trips), or returns a floating pane to its grid slot.
     /// Only the presented frame changes; the Surface, PTY and focus are untouched.
@@ -105,7 +113,7 @@ extension FloatingCanvasStore {
         if tiledIds.contains(surfaceId) {
             tiledIds.remove(surfaceId)
         } else {
-            tiledIds.insert(surfaceId)
+            joinGrid(surfaceId)
         }
         panes[idx].mode = .normal
         panes[idx].restoreMode = .normal

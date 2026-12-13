@@ -77,12 +77,16 @@ struct FloatingPaneHeaderView: View {
                 _ = controller.newSplit(at: surface, direction: direction)
             },
             toggleMaximize: onToggleMaximize, toggleFloating: onToggleFloating, minimize: onMinimize, close: onClose,
-            rename: { [weak surface = surfaceView] in surface.map(FloatingPaneMenu.askRename) })
+            rename: { [weak surface = surfaceView] in surface.map(FloatingPaneMenu.askRename) },
+            pluginActions: { [weak surface = surfaceView] in surface?.pluginMenuItems() ?? [] })
     }
 
     /// The pane's own status, as its sidebar row's ring shows it.
     private var headerState: Tako.SurfaceState {
-        crab.paneStatus.surfaceState(crabState: crab.state, live: crab.live)
+        crab.paneStatus.surfaceState(
+            progressState: crab.progressState,
+            progressFraction: crab.progressState == .indeterminate ? nil : crab.progress.map { Double($0) / 100 },
+            crabState: crab.state, live: crab.live)
     }
 
     /// The working directory, unless the title already is it.
@@ -133,6 +137,14 @@ struct FloatingPaneHeaderView: View {
                                            paused: animationState.isTimelinePaused, pulses: crab.live?.pulses ?? 0,
                                            ringOnly: Self.ringSize, palette: Tako.tabStatusPalette(surface: surfaceView))
                         .frame(width: Self.ringSize, height: Self.ringSize)
+
+                    if case .progress(let fraction) = headerState {
+                        Text("\(Int((fraction * 100).rounded()))%")
+                            .font(Font(T.monoFont(size: 11, weight: .medium)))
+                            .foregroundColor(Color(nsColor: palette.title))
+                            .fixedSize()
+                            .layoutPriority(2)
+                    }
 
                     Text(displayTitle)
                         .font(Font(T.monoFont(size: 12, weight: .medium)))

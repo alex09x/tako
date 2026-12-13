@@ -210,7 +210,15 @@ class TerminalWindow: NSWindow {
     override var canBecomeKey: Bool { return true }
     override var canBecomeMain: Bool { return true }
 
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        TerminalLeader.shared.claimShortcut(event, in: self) || super.performKeyEquivalent(with: event)
+    }
+
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown || event.type == .flagsChanged {
+            if TerminalLeader.shared.handle(event, in: self) { return }
+        }
+        if event.type == .leftMouseDown || event.type == .rightMouseDown { TerminalLeader.shared.cancel() }
         if handleInterceptedWindowEvent(event) {
             return
         }

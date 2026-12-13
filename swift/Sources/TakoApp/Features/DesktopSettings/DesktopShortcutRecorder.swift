@@ -105,6 +105,19 @@ final class DesktopShortcutRecorder: ObservableObject {
         commit(action: action, trigger: trigger)
     }
 
+    func chooseLeader(_ preset: LeaderPreset) {
+        cancel()
+        lastError = nil
+        if let holder = configFile.findConflict(for: preset.rawValue, targetAction: "leader") {
+            begin("leader")
+            state = .conflict(action: "leader", trigger: preset.rawValue,
+                              holder: .init(id: holder.id, title: DesktopKeysCopy.title(holder.id)))
+            status = "Shortcut already assigned to " + holder.title
+            return
+        }
+        commit(action: "leader", trigger: preset.rawValue)
+    }
+
     func cancel(message: String? = nil) {
         state = .idle
         stopMonitor()
@@ -132,6 +145,7 @@ final class DesktopShortcutRecorder: ObservableObject {
     func display(for action: String) -> String? {
         let canonical = KeybindConfigFile.canonicalActionName(action)
         if let custom = configFile.customOverrides[canonical] { return KeybindRegistry.format(trigger: custom) }
+        if canonical == "leader" { return LeaderPreset.standard.label }
         return KeybindRegistry.defaultShortcut(for: action).map { KeybindRegistry.format(shortcut: $0) }
     }
 

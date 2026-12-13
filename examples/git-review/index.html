@@ -1,0 +1,400 @@
+<!-- Tako — Git Review
+Copyright (c) 2026 Alexander Panasenko
+Contact: alex@prod.codes
+Author: https://prod.codes/about/
+Project: https://github.com/alex09x/tako
+SPDX-License-Identifier: MIT -->
+<style>
+*{box-sizing:border-box}body{margin:0;background:#14110f;color:#ede6df;font:13px/1.45 -apple-system,sans-serif;--a:#ff884e;--line:#37312d;--sub:#b1a79d;--mint:#8dddac}header{padding:14px 14px 10px;position:sticky;top:0;background:#14110ff7;z-index:2;border-bottom:1px solid var(--line)}button,input,select{cursor:pointer;color:inherit;background:#241e1a;border:none;border-radius:6px;font:inherit;padding:6px 9px}button:hover{background:#38302a}button:focus-visible,input:focus{outline:1px solid var(--a)}button:disabled{opacity:.55}b{font-weight:600}small,.sub{color:var(--sub);font-size:11px}code,.num,time{font:11px/1.5 Menlo,monospace}code{color:var(--a)}.line,nav{display:flex;align-items:center;gap:7px}.grow{flex:1;min-width:0}.crop{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#repo{font-size:16px}#ref{margin-top:3px}nav{gap:2px;margin:14px 0 9px;background:#211e1b;border-radius:8px;padding:3px}nav button{flex:1;background:none;padding:6px 2px;font-size:12px}button.on{background:#493021;color:#ffad80;font-weight:600}input{width:100%;cursor:text;background:transparent;border:1px solid var(--line)}#summary{padding:12px 14px 5px}#summary:empty,#notice:empty,#opts:empty{display:none}#notice{color:#efb687;background:#31231b;padding:8px 14px;white-space:pre-wrap}#opts{padding:8px 14px 0;display:flex;flex-wrap:wrap;gap:4px}#opts button{font-size:11px}#rows{padding:3px 9px 20px}.entry{background:none;width:100%;text-align:left;display:block;border-radius:0;border-bottom:1px solid #302922;padding:10px 6px;overflow-wrap:anywhere}.entry:hover{border-radius:6px}.entry small{display:block;margin-top:3px}.entry code{min-width:20px;white-space:pre}.ins{color:var(--mint)}.del{color:#ff9283}.tag{padding:1px 5px;border-radius:4px;background:#37261e;color:#ffab77;font-size:10px}.track{background:#312b26;height:4px;margin:8px 0 4px;border-radius:3px;overflow:hidden}.track i{display:block;background:var(--a);height:100%}.bars{display:flex;gap:3px;align-items:end;height:48px;margin:10px 0 4px}.bars span{background:#ef8044;border-radius:2px;flex:1;min-height:2px}pre{background:#100e0d;border-radius:7px;overflow:auto;padding:6px 0;font:11px/1.75 Menlo}pre span{display:block;padding:0 6px;min-width:max-content}pre .ins{background:#142b20}pre .del{background:#35201e}pre .hunk{color:#9fc7ff;background:#182430}h3{font-size:14px;overflow-wrap:anywhere;margin:12px 0 5px}.empty{color:var(--sub);padding:26px 10px;text-align:center}#back{color:var(--a);margin:9px 0}#sync{background:none;font-size:18px}#clock{color:var(--sub);font-size:11px}@media(max-width:345px){#clock{display:none}nav button{font-size:11px}}#tools{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;align-items:center}select{max-width:40%}textarea{background:#1c1916;border:1px solid var(--line);color:inherit;resize:vertical;width:100%;min-height:54px;margin:10px 0 4px;border-radius:7px;font:inherit;padding:8px}.primary{background:#fe894b;color:#190e07;font-weight:600}.primary:hover{background:#ffad80}dialog{width:min(90vw,420px);background:#241e19;color:inherit;border:1px solid #584538;border-radius:14px;padding:16px}dialog::backdrop{background:#0009}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;padding:9px}#notice,#summary{overflow-wrap:anywhere}#summary>.line{margin-top:7px}.rowAction{min-width:65px;font-size:11px}#locations{margin-top:8px}select{flex:1;min-width:0;max-width:50%}nav{flex-wrap:wrap}summary{cursor:pointer;border-bottom:1px solid var(--line);padding:9px 2px}summary:hover{color:var(--a)}details{margin-top:4px}summary .line{display:inline-flex;width:92%}.message{white-space:pre-wrap;font-size:14px}#rows{overflow-wrap:anywhere}#summary>button{margin-top:10px}#notice:empty{display:none}@media(max-width:400px){header{position:relative;padding:9px}nav button{min-width:65px}}
+</style>
+<header>
+<div class="line"><div class="grow"><div class="crop" id="repo">Git Review</div><div class="crop" id="ref"></div></div>
+<span id="clock"></span><button id="sync" aria-label="Refresh Git Review" title="Refresh">↻</button></div>
+<div id="locations" class="line"></div><nav id="nav"></nav><input id="filter" type="search" placeholder="Filter files or commits…" aria-label="Filter files or commits">
+<div id="tools"></div></header><dialog id="confirm"></dialog>
+<div id="notice" role="status"></div><div id="opts"></div><div id="summary"></div><div id="rows"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+function el(tag,text='',cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;return n}
+function button(label,fn,cls=''){let n=el('button',label,cls);n.onclick=fn;return n}
+const line=(...nodes)=>{let n=el('div','','line');n.append(...nodes);return n};
+const num=(value,cls='')=>el('span',value,'num '+cls);
+function stats(f){return [num('+'+f.plus,'ins'),num('−'+f.minus,'del')]}
+const totals=arr=>arr.reduce((s,x)=>({plus:s.plus+x.plus,minus:s.minus+x.minus}),{plus:0,minus:0});
+const sum=$('summary'),rows=$('rows'),opts=$('opts'),notice=$('notice');
+let mode='Changes',group='All',selection=null,ready=false,loading=false;
+let changes=[],commits=[],alerts=[],repoPath='';
+function parseLog(text){
+ const parts=text.split('\0'),out=[];
+ for(let i=0;i<parts.length;){
+  if(!/^[0-9a-f]{40,64}$/.test(parts[i])){i++;continue}
+  const [sha,short,at,author,subject]=parts.slice(i,i+5);i+=5;
+  const files=[];
+  if(parts[i]==='')i++;
+  while(i<parts.length){
+   const m=parts[i].match(/^\n?(\d+|-)\t(\d+|-)\t([\s\S]+)$/);
+   if(!m)break;
+   i++;files.push({path:m[3],plus:+m[1]||0,minus:+m[2]||0});
+  }
+  out.push({sha,short,at:+at*1000,author,subject,files,...totals(files)});
+ }
+ return out
+}
+
+function parseStatus(text){
+ const parts=text.split('\0').filter(Boolean);
+ const ref=parts[0]?.startsWith('## ')?parts.shift().slice(3):'HEAD';
+ $('ref').replaceChildren(el('code','⑂ '+ref));
+ changes=[];
+ for(const s of parts){
+  const path=s.slice(3);
+  if(['DD','AU','UD','UA','DU','AA','UU'].includes(s.slice(0,2))){changes.push({path,code:'U',area:'Working'});continue}
+  if(s.startsWith('??')){changes.push({path,code:'?',area:'New'});continue}
+  if(s[0]!==' ')changes.push({path,code:s[0],area:'Staged'});
+  if(s[1]!==' ')changes.push({path,code:s[1],area:'Working'});
+ }
+}
+let info=null,draft='',busy=false,feedback='',refs=[],trees=[],spaces=[],fromRef='',toRef='HEAD',version=0;
+const cache=new Map();
+const diffArgs=['--no-ext-diff','--no-textconv','--no-renames','--no-color','--ignore-submodules=all'];
+const chomp=s=>s.replace(/\n$/,'');
+async function git(args,optional=false,root=repoPath){
+ const flags=['--no-pager','--literal-pathspecs','--no-optional-locks','-c','core.fsmonitor=false','-c','color.ui=false','-c','core.quotePath=false','-c','log.showSignature=false'];
+ const r=await tako.exec('git',[...flags,...(root?['-C',root]:[]),...args]);
+ if(r.exitCode!==0){if(optional)return '';throw Error((r.stderr||r.stdout||'Git failed').trim().replace(/(https?:\/\/)[^/\s@]+@/gi,'$1').slice(-1400))}
+ return r.stdout
+}
+function remember(args){
+ const k=JSON.stringify([repoPath,args]);
+ if(!cache.has(k)){
+  if(cache.size>=10)cache.delete(cache.keys().next().value);
+  cache.set(k,git(args).catch(e=>{cache.delete(k);throw e}))
+ }
+ return cache.get(k)
+}
+async function snapshot(){
+ const [status,branch,head,index]=await Promise.all([
+  git(['status','--porcelain=v1','--branch','-z','--no-renames','--ignore-submodules=all','-uall']),
+  git(['symbolic-ref','-q','--short','HEAD'],true),git(['rev-parse','--verify','HEAD'],true),
+  git(['diff','--cached','--raw','--no-abbrev','-z','--no-renames'])]);
+ return {status,current:chomp(branch),head:chomp(head),index}
+}
+async function request(op,f){
+ const s=await snapshot();
+ if(['current','head','index','status'].some(k=>s[k]!==info[k]))throw Error('Repository or index changed. Refresh before continuing.');
+ if(op==='stage')return git(['add','--',f.path]);
+ if(op==='unstage')return git(s.head?['restore','--staged','--',f.path]:['rm','--cached','--',f.path]);
+ if(info.conflicts.length)throw Error('Resolve and stage conflicts first.');
+ if(op==='commit')return git(['commit','-m',f.message]);
+ if(info.merging)throw Error('Finish your merge first.');
+ if(['rename','delete','addTree','removeTree'].includes(op))return manageRefs(op,f,s);
+ if(op==='create'){
+  await validateName(f.branch);
+  return git(['switch','-c',f.branch])
+ }
+ if(op==='switch'||op==='merge'){
+  const ref='refs/heads/'+f.branch;
+  if(chomp(await git(['rev-parse','--verify',ref]))!==f.tip)throw Error('Branch changed. Refresh first.');
+  if(op==='switch')return git(['switch','--no-guess',f.branch]);
+  if(!s.current||changes.length)throw Error('Merge requires a clean working tree on a branch.');
+  return git(['merge','--no-edit',ref])
+ }
+ const {remote,dest}=f;
+ if(!info.remotes.includes(remote)||remote.startsWith('-')||!s.current)throw Error('Invalid remote or branch');
+ if(op==='fetch')return git(['fetch','--',remote]);
+ const ref='refs/heads/'+dest;await git(['check-ref-format',ref]);
+ if(op==='pull'){
+  if(changes.length)throw Error('Commit or stash changes before pulling.');
+  return git(['pull','--ff-only','--no-rebase','--',remote,ref])
+ }
+ if(op!=='push'||chomp(await git(['config','--bool','--get','remote.'+remote+'.mirror'],true))==='true')throw Error('Unsupported push');
+ return git(['push','--porcelain',...(info.upstream?[]:['--set-upstream']),'--',remote,'HEAD:'+ref])
+}
+async function refresh(){
+ if(loading)return;reviewUI.reset();version++;loading=true;ready=false;selection=null;alerts=[];commits=[];info=null;changes=[];cache.clear();
+ $('sync').disabled=true;$('clock').textContent='Reading…';notice.textContent='';
+ $('tools').replaceChildren();rows.replaceChildren();sum.replaceChildren();opts.replaceChildren();
+ try{
+  if(!tako.marks)throw Error('Requires Tako build 904 or newer');
+  spaces=await tako.workspaces();
+  const original=chomp(await git(['rev-parse','--show-toplevel'],false,''));
+  trees=await listTrees(original);
+  if(!trees.some(t=>t.path===repoPath))repoPath=original;refs=[];
+  $('repo').textContent=repoPath.split('/').pop()||repoPath;$('repo').title=repoPath;
+  const s=await snapshot();parseStatus(s.status);
+  const [remotes,tracking,merge]=await Promise.all([git(['remote']),git(['for-each-ref','--format=%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream:short)','refs/heads/'+s.current]),git(['rev-parse','--verify','MERGE_HEAD'],true)]);
+  const [remote,ref,upstream]=chomp(tracking).split('\0');
+  info={...s,remotes:remotes.trim().split('\n').filter(Boolean),remote:remote||'origin',dest:ref?.replace(/^refs\/heads\//,'')||s.current,upstream,merging:!!merge,
+    staged:changes.filter(f=>f.area==='Staged').map(f=>f.path),conflicts:changes.filter(f=>f.code==='U').map(f=>f.path)};
+  ready=true
+ }catch(e){$('repo').textContent='Git Review';$('ref').textContent='';alerts.push(e.message||String(e))}
+ finally{loading=false;$('sync').disabled=false;$('clock').textContent=new Date().toLocaleTimeString();changeMode(mode,true)}
+}
+async function changeMode(next,keep=false){
+ if(loading||busy)return;
+ const token=++version;mode=next;selection=null;if(!keep)$('filter').value='';window.scrollTo(0,0);
+ draw();
+ if(!ready)return;
+ try{
+  if(['Branch','Compare'].includes(next)){
+   const text=await remember(['for-each-ref','--sort=-committerdate','--format=%(refname)%00%(objectname)%00%(subject)','refs/heads','refs/remotes','refs/tags']);
+   if(token!==version)return;
+   refs=text.trimEnd().split('\n').filter(Boolean).map(l=>l.split('\0'));
+   info.branches=refs.filter(r=>r[0].startsWith('refs/heads/')).map(([b,...rest])=>[b.slice(11),...rest])
+  }
+  if(['History','Hotspots','Compare'].includes(next)&&info.head){
+   const log=['log',...diffArgs,'--format=%x00%x00%H%x00%h%x00%at%x00%an%x00%s%x00','--numstat','-z'];
+   const text=await remember([...log,'-60']).catch(()=>remember([...log,'-10']));
+   if(token!==version)return;commits=parseLog(text)
+  }
+  if(token===version)draw()
+ }catch(e){if(token===version)notice.textContent=e.message||String(e)}
+}
+function confirmAction(title,body,action){
+ const dialog=$('confirm');
+ dialog.replaceChildren(el('h3',title),el('pre',body),line(button('Cancel',()=>dialog.close()),button('Confirm '+title,()=>{dialog.close();action()},'primary')));
+ dialog.showModal()
+}
+async function mutate(op,fields,success){
+ if(busy||loading||!info)return;
+ busy=true;document.body.inert=true;notice.textContent='Git · '+op+'…';
+ try{
+  const result=(await request(op,fields)).replace(/(https?:\/\/)[^/\s@]+@/gi,'$1');
+  feedback=success+(result?'\n'+result.trim().slice(0,320):'');
+  if(op==='commit')draft='';
+  if(['merge','pull','switch','create','rename','delete','addTree','removeTree'].includes(op)){
+   mode=['switch','create','rename','delete'].includes(op)?'Branch':op.endsWith('Tree')?'Worktrees':'Changes';
+   group='All';$('filter').value='';
+  }
+ }catch(e){feedback='Git · '+(e.message||String(e))}
+ finally{busy=false;document.body.inert=false;await refresh()}
+}
+function actions(){
+ const tools=$('tools');tools.replaceChildren();
+ if(!info||!ready)return;
+ const rem=el('select');rem.setAttribute('aria-label','Remote');
+ info.remotes.forEach(name=>rem.add(new Option(name,name,false,name===info.remote)));
+ if(info.remotes.length){
+  tools.append(rem);
+  for(const op of ['Fetch','Pull','Push']){
+   const b=button(op,()=>{
+    let remote=rem.value,dest=remote===info.remote?info.dest:info.current;
+    const details=op==='Fetch'?remote:op==='Pull'?remote+'/'+dest+' → '+info.current+' · fast-forward only':info.current+' → '+remote+'/'+dest;
+    confirmAction(op,repoPath+'\n'+details,()=>mutate(op.toLowerCase(),{remote,dest},op+' complete'))
+   });
+   b.disabled=!info.current||info.merging;tools.append(b)
+  }
+ }else tools.append(el('small','No remote configured'));
+}
+function commitBox(){
+ const count=info.staged.length;
+ if(info.conflicts.length)sum.append(el('div','Resolve in your editor, then stage · '+info.conflicts.join(', '),'del'));
+ if(!count&&!info.merging)return;
+ const msg=el('textarea');msg.placeholder='Commit message';msg.setAttribute('aria-label','Commit message');msg.value=draft;
+ const send=button('Commit staged',()=>{
+  const text=draft.trim();
+  confirmAction('Commit',info.current+'\n'+text+'\n\n'+info.staged.join('\n'),()=>mutate('commit',{message:text},'Committed'))
+ },'primary');
+ msg.oninput=()=>{draft=msg.value;send.disabled=!draft.trim()||!!info.conflicts.length};
+ msg.oninput();
+ sum.append(msg,line(el('small',count+' staged','grow'),send))
+}
+function branches(q){
+ const name=el('input');name.placeholder='New branch';name.setAttribute('aria-label','New branch');
+ const create=button('Create',()=>{
+  const branch=name.value.trim();
+  if(branch)confirmAction('Create',branch+' from '+(info.current||info.head),()=>mutate('create',{branch},'Switched to '+branch))
+ });
+ sum.append(line(name,create),el('h3','Local branches'));
+ for(const [branch,tip,subject] of info.branches){
+  if(!branch.toLowerCase().includes(q))continue;
+  const r=line(el('b',branch,'grow'));r.style.flexWrap='wrap';
+  if(branch===info.current)r.append(el('code','HEAD'));
+  else for(const op of ['Switch','Merge']){
+   const label=op==='Merge'?branch+' → '+info.current:info.current+' → '+branch;
+   const b=button(op,()=>confirmAction(op,label+'\n'+tip.slice(0,10),()=>mutate(op.toLowerCase(),{branch,tip},op+' complete')));
+   b.setAttribute('aria-label',op+' '+branch);r.append(b)
+  }
+  branchActions(r,branch,tip);
+  sum.append(r,el('small',tip.slice(0,7)+' · '+subject,'sub'))
+ }
+ sum.append(button('Compare branches',()=>changeMode('Compare')))
+}
+function choose(f){
+ version++;selection=f;draw();window.scrollTo(0,0)
+}
+function workspaces(){
+ const w=$('locations');w.replaceChildren();
+ function pick(title,list,fn){
+  const s=el('select');s.setAttribute('aria-label',title);
+  for(const [label,value,active] of list)s.add(new Option(label,value,false,active));
+  s.onchange=()=>fn(s.value);return s
+ }
+ if(spaces.length)w.append(pick('Tako workspace',spaces.map(s=>['▤ '+s.name,s.id,s.active]),async id=>{
+  try{if(!await tako.switchWorkspace(id))throw Error('Workspace unavailable')}catch(e){notice.textContent=String(e)}finally{workspaces()}
+ }));
+ if(trees.length)w.append(pick('Git worktree',trees.map(t=>['⑂ '+t.name+' · '+t.path,t.path,t.path===repoPath]),selectTree))
+}
+function comparison(){
+ const choices=[['HEAD','HEAD'],...refs.map(([ref])=>[ref,ref.replace(/^refs\/(heads|remotes|tags)\//,'')]),...commits.map(c=>[c.sha,c.short+' '+c.subject])];
+ const select=(value,label)=>{
+  const s=el('select');s.setAttribute('aria-label',label);for(const [v,t] of choices)s.add(new Option(t,v,false,v===value));return s
+ };
+ const a=select(fromRef||commits[1]?.sha||'refs/heads/main','From revision'),b=select(toRef,'To revision');
+ const compare=button('Compare revisions',async()=>{
+  fromRef=a.value;toRef=b.value;
+  const token=++version;
+  try{
+   const pair=await Promise.all([fromRef,toRef].map(x=>git(['rev-parse','--verify','--end-of-options',x+'^{commit}'])));
+   if(token===version)choose({compare:true,left:chomp(pair[0]),right:chomp(pair[1]),subject:a.selectedOptions[0].text+' → '+b.selectedOptions[0].text})
+  }catch(e){notice.textContent=String(e)}
+ },'primary');
+ const swap=button('⇄',()=>{[a.value,b.value]=[b.value,a.value]});swap.setAttribute('aria-label','Swap revisions');
+ sum.append(el('h3','Compare snapshots'),line(a,swap,b),compare);
+}
+function patchView(target,lines){
+ const pre=el('pre');let start=0;
+ const more=button('More lines',append);
+ function append(){
+  const part=lines.slice(start,start+400);
+  const frag=document.createDocumentFragment();
+  for(const l of part)frag.append(el('span',l||' ',l.startsWith('@@')?'hunk':l[0]==='+'?'ins':l[0]==='-'?'del':''));
+  pre.append(frag);start+=part.length;if(start>=lines.length)more.remove()
+ }
+ target.append(pre,more);append()
+}
+async function review(f){
+ const token=version;
+ const body=el('div','Reading commit…');rows.append(body);
+ try{
+  let left=f.left,right=f.right;
+  if(f.sha){
+   const data=await remember(['show','-s','--format=%H%x00%P%x00%an <%ae>%x00%aI%x00%B',f.sha]);
+   if(version!==token)return;
+   const [id,parents,author,date,message]=data.split('\0');
+   body.replaceChildren(el('code',id),el('div',author),el('small',new Date(date).toLocaleString()),el('p',message.trim(),'message'));
+   const list=parents.split(' ').filter(Boolean);
+   right=id;left=f.parent||list[0];
+   if(list.length>1)list.forEach((p,i)=>body.append(button('Parent '+(i+1),()=>choose({...f,parent:p}),p===left?'on':'')));
+   body.append(button('Compare from here',()=>{fromRef=id;toRef='HEAD';changeMode('Compare')}));
+  }else body.replaceChildren(el('h3',f.subject),el('code',left.slice(0,10)+' → '+right.slice(0,10)));
+  const args=left?['diff',...diffArgs,left,right]:['show',...diffArgs,'--format=','--root',right];
+  const raw=await remember([...args,'--numstat','-z','--']);
+  if(token!==version)return;
+  const files=raw.split('\0').filter(Boolean).map(r=>{const [a,b,...rest]=r.split('\t');return {path:rest.join('\t'),plus:+a||0,minus:+b||0}});
+  body.append(line(el('b',files.length===1?'1 file':files.length+' files','grow'),...stats(totals(files))));
+  const blocks=[];
+  async function openFile(file,block){
+   if(block.dataset.loaded)return;
+   block.dataset.loaded='yes';block.textContent='Loading diff…';
+   try{
+    const patch=await remember([...args,'--',file.path]);
+    block.replaceChildren();patchView(block,patch.split('\n'))
+   }catch(e){delete block.dataset.loaded;block.textContent=String(e)}
+  }
+  if(files.length>1)body.append(button('Expand all',async()=>{
+   for(const [file,details,block] of blocks){if(token!==version)return;details.open=true;await openFile(file,block)}
+  }));
+  for(const file of files){
+   const details=el('details'),header=el('summary'),block=el('div');
+   header.append(line(el('b',file.path,'grow'),...stats(file)));details.append(header,block);body.append(details);
+   details.ontoggle=()=>{if(details.open)openFile(file,block)};blocks.push([file,details,block])
+  }
+  if(blocks.length)blocks[0][1].open=true
+ }catch(e){body.append(el('div',String(e),'del'))}
+}
+async function workingPatch(f){
+ const token=version,block=el('div','Loading diff…');rows.append(block);
+ try{
+  const s=await remember(['diff',...diffArgs,...(f.area==='Staged'?['--cached']:[]),'--',f.path]);
+  if(token!==version)return;
+  block.replaceChildren();patchView(block,s.split('\n'))
+ }catch(e){block.textContent=String(e)}
+}
+function fileRow(f){
+ const b=button('',()=>choose(f),'entry');
+ const title=el('b',f.path.split('/').pop(),'grow crop');
+ b.append(line(el('code',f.code||'±'),title,el('small',f.area)));
+ const dir=f.path.includes('/')?f.path.slice(0,f.path.lastIndexOf('/')):'';
+ b.append(el('small',[dir,f.area].filter(Boolean).join('   ·   ')));b.title=f.path;
+ if(!info||!f.area){rows.append(b);return}
+ const op=f.area==='Staged'?'Unstage':'Stage';
+ const act=button(op,()=>mutate(op.toLowerCase(),{path:f.path},op+' · '+f.path),'rowAction');
+ act.setAttribute('aria-label',op+' '+f.path);b.classList.add('grow');rows.append(line(reviewUI.checkbox(f),b,act))
+}
+function historyRow(c){
+ const b=button('',()=>choose(c),'entry');
+ b.append(line(el('code',c.short),el('b',c.subject,'grow crop')));b.title=c.subject;
+ b.append(line(el('small',c.author+' · '+new Date(c.at).toLocaleDateString(),'grow crop'),...stats(c)));
+ rows.append(b)
+}
+function detail(f){
+ const back=button('‹ Back to '+mode,()=>choose(null));back.id='back';rows.append(back);
+ if(f.sha||f.compare){review(f);return}
+ rows.append(el('h3',f.path),line(el('small',f.area||'File history','grow'),...(f.area?[]:stats(f))));
+ if(f.area==='New')rows.append(el('p','Untracked · contents not read','sub'));
+ else if(f.area)workingPatch(f);
+ if(!commits.length&&f.area){rows.append(button('File history',()=>{$('filter').value=f.path;changeMode('History',true)}));return}
+ const list=commits.filter(c=>c.files.some(x=>x.path===f.path));
+ rows.append(el('h3','Recent commits · '+list.length));list.forEach(historyRow)
+}
+function draw(){
+ const q=$('filter').value.toLowerCase();
+ const matches=s=>s.toLowerCase().includes(q);
+ $('nav').replaceChildren(...['Changes','Branch','Worktrees','History','Compare','Hotspots'].map(m=>button(m,()=>changeMode(m),mode===m?'on':'')));
+ workspaces();actions();notice.textContent=[feedback,...alerts].filter(Boolean).join('\n');
+ rows.replaceChildren();sum.replaceChildren();opts.replaceChildren();
+ if(!ready)return;
+ if(selection)return detail(selection);
+ if(mode==='Changes'){
+  for(const area of ['All','Working','Staged','New'])opts.append(button(area,()=>{group=area;draw()},area===group?'on':''));
+  const files=changes.filter(f=>(group==='All'||f.area===group)&&matches(f.path));
+  sum.append(line(el('b',new Set(files.map(f=>f.path)).size+' files','grow'),el('small',files.length+' entries')));
+  if(info){reviewUI.start();if(files.length)sum.prepend(reviewUI.bar(files,false));commitBox()}
+  let offset=0;
+  const more=button('Show more files',appendPage);
+  function appendPage(){
+   more.remove();files.slice(offset,offset+100).forEach(fileRow);offset+=100;
+   if(offset<files.length)rows.append(more)
+  }
+  appendPage()
+ }else if(mode==='Worktrees'){treePanel(q);return
+ }else if(mode==='Branch'){
+  if(info.branches)branches(q);else sum.append(el('p','Loading branches…'));
+  return
+ }else if(mode==='Compare'){
+  comparison();return
+ }else{
+  const list=commits.filter(c=>matches([c.subject,c.author,c.short,...c.files.map(f=>f.path)].join(' ')));
+  if(mode==='History'){
+   sum.append(line(el('b',list.length+' commits','grow'),...stats(totals(list))));
+   let days=Array(14).fill(0);
+   for(const c of list){let age=Math.floor((Date.now()-c.at)/86400000);if(age>=0&&age<14)days[13-age]++}
+   const chart=el('div','','bars');
+   days.forEach((v,i)=>{const bar=el('span');bar.style.height=Math.max(4,v/Math.max(...days,1)*100)+'%';bar.style.opacity=v?1:.2;bar.title=(13-i)+'d ago · '+v;chart.append(bar)});
+   sum.append(chart,line(el('small','14 days','grow'),el('small','Last 24h')));
+   list.forEach(historyRow)
+  }else{
+   const map=new Map();
+   for(const c of commits)for(const f of c.files){
+    if(!matches(f.path))continue;
+    let v=map.get(f.path)||{path:f.path,count:0,authors:new Set(),plus:0,minus:0};
+    v.count++;v.authors.add(c.author);v.plus+=f.plus;v.minus+=f.minus;map.set(f.path,v)
+   }
+   const ranked=[...map.values()].sort((a,b)=>b.count-a.count||b.plus+b.minus-a.plus-a.minus);
+   sum.append(el('b','Most edited files'),el('div','Based on '+commits.length+' recent commits · top 100','sub'));
+   ranked.slice(0,100).forEach(f=>{
+    const b=button('',()=>choose(f),'entry'),track=el('div','','track'),bar=el('i');
+    bar.style.width=(100*f.count/ranked[0].count)+'%';track.append(bar);
+    b.append(line(el('b',f.path,'grow'),num(f.count+'×')),track,line(el('small',[...f.authors].join(', '),'grow crop'),...stats(f)));rows.append(b)
+   })
+  }
+ }
+ if(!rows.childElementCount)rows.append(el('div',q?'No matches':mode==='Changes'&&group==='All'?'Working tree clean':'Nothing to show','empty'))
+}
+$('sync').onclick=refresh;
+$('filter').oninput=()=>{if(selection)version++;selection=null;draw()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&selection){e.preventDefault();choose(null)}});
+draw();refresh()
+</script>

@@ -1,0 +1,102 @@
+<!-- Tako · Docker Manager | Copyright (c) 2026 Alexander Panasenko
+Contact: alex@prod.codes | Author: https://prod.codes/about/
+Project: https://github.com/alex09x/tako | SPDX-License-Identifier: MIT -->
+<style>
+:root{color-scheme:dark;--ink:#f1ebe3;--dim:#afa49e;--hot:#ff8759;--ok:#88daa3;--line:#ffffff16}
+*{box-sizing:border-box}
+body{background:#161413;color:var(--ink);margin:0;font:13px/1.5 system-ui}
+main{max-width:1080px;margin:auto;padding:16px}
+header{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:18px;letter-spacing:-.4px;flex:1;margin:0}
+small,#summary{color:var(--dim);font:11px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+#summary{margin:10px 0;color:var(--hot)}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);background:#ffffff08;border-radius:7px;padding:6px 10px}
+button{cursor:pointer;font-size:12px}button:hover,button.on{background:#f4581c21;color:var(--hot);border-color:#f4581c66}
+input{width:100%;padding:9px 12px}
+:focus-visible{outline:2px solid var(--hot)}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:9px}
+article,pre{border:1px solid var(--line);border-radius:11px;padding:14px;background:#201d1b;min-width:0;overflow-wrap:anywhere}
+article{display:flex;flex-direction:column;gap:6px}
+b{font-size:14px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
+em{font:600 11px ui-monospace;color:var(--ok);text-transform:uppercase}
+em.warn{color:var(--hot)}
+pre{white-space:pre-wrap;max-height:48vh;overflow:auto;font:12px/1.6 ui-monospace}
+pre:empty{display:none}
+progress{width:100%;accent-color:var(--hot)}
+</style>
+<main>
+<header><h1>Docker Manager</h1></header>
+<input type="search" placeholder="Filter…" aria-label="Filter">
+<nav id="tools"></nav><div id="summary" role="status">Loading…</div>
+<pre></pre><div id="list"></div>
+</main>
+<script>
+const $=q=>document.querySelector(q), summary=$('#summary'), list=$('#list'), search=$('input'), detail=$('pre')
+function el(parent,tag,text=''){
+ const n=document.createElement(tag);n.textContent=text;parent.append(n);return n
+}
+function button(parent,label,action){
+ const b=el(parent,'button',label)
+ b.onclick=async()=>{b.disabled=true;try{await action()}catch(e){detail.textContent=String(e)}finally{b.disabled=false}}
+ return b
+}
+const matches=s=>s.toLowerCase().includes(search.value.trim().toLowerCase())
+search.oninput=()=>render()
+
+let rows=[],cli,loading=false,ready=false
+const call=async args=>{
+ const r=await tako.exec(cli,args)
+ if(r.exitCode)throw Error(r.stderr||r.stdout||'Docker command failed')
+ return r.stdout
+}
+async function refresh(){
+ if(loading)return
+ loading=true;detail.textContent='';summary.textContent='Checking Docker…'
+ try{
+  if(!cli){
+   for(const name of ['docker','brew','desktop']){
+    try{const r=await tako.exec(name,['--version']);if(!r.exitCode){cli=name;break}}catch{}
+   }
+  }
+  if(!cli)throw Error('Docker CLI not found. Install Docker Desktop or the Docker CLI, then refresh.')
+  rows=(await call(['ps','--all','--no-trunc','--format','{{json .}}'])).trim().split(/\n/).filter(Boolean).map(s=>JSON.parse(s))
+  ready=true;render()
+ }catch(e){ready=false;list.replaceChildren();summary.textContent='Docker unavailable';detail.textContent=String(e)}
+ finally{loading=false}
+}
+function render(){
+ if(!ready)return
+ list.replaceChildren()
+ summary.textContent=rows.filter(r=>r.State==='running').length+' running · '+rows.length+' containers'
+ for(const r of rows.filter(r=>matches([r.Names,r.Image,r.State,r.Ports].join(' ')))){
+  const card=el(list,'article')
+  const up=r.State==='running'
+  if(!up)el(card,'em',r.State).className='warn'
+  else el(card,'em',r.Status)
+  el(card,'b',r.Names)
+  el(card,'small',r.Image)
+  if(r.Ports)el(card,'small',r.Ports)
+  if(!/^[0-9a-f]{12,64}$/.test(r.ID))continue
+  const actions=el(card,'nav')
+  button(actions,'Logs',async()=>{
+   detail.textContent='Loading logs…'
+   const result=await tako.exec(cli,['logs','--tail','80',r.ID])
+   detail.textContent=r.Names+'\n'+(result.output||'No logs')
+   detail.scrollIntoView({block:'nearest'})
+  })
+  for(const op of up?['stop','restart']:['start']){
+   button(actions,op[0].toUpperCase()+op.slice(1),()=>{
+    actions.replaceChildren()
+    button(actions,'Confirm '+op,async()=>{await call([op,r.ID]);await refresh()})
+    button(actions,'Cancel',render)
+   })
+  }
+ }
+ if(!list.children.length)el(list,'small','No matching containers')
+}
+button($('header'),'Refresh',refresh)
+button($('#tools'),'Close logs',()=>detail.textContent='')
+refresh()
+
+</script>

@@ -278,8 +278,9 @@ final class FloatingCanvasStore: ObservableObject {
         let existingIds = Set(next.map(\.surfaceId))
         let added = leaves.map(\.id).filter { !existingIds.contains($0) }
         guard !added.isEmpty || next.count != panes.count else { return }
-        tiledIds = tiledIds.intersection(liveSet).union(added)
-
+        let overlay = leaves.first { $0.id == hint?.newId && $0.pluginCard?.placement?.isOverlay == true }
+        let newTiles = added.filter { $0 != overlay?.id }
+        tiledIds = tiledIds.intersection(liveSet).union(newTiles)
         let canvas = effectiveCanvasSize(fallback: fallbackSize)
         let hasMin = next.contains { $0.mode == .minimized }
         let area = FloatingPaneGeometry.workArea(in: canvas, hasMinimizedPanes: hasMin)
@@ -306,16 +307,15 @@ final class FloatingCanvasStore: ObservableObject {
                 newRect = FloatingPaneGeometry.defaultNormalRect(in: area, cascadeIndex: normalCount)
             }
 
-            next.append(FloatingPaneState(
-                surfaceId: newId,
-                mode: .normal,
-                restoreMode: .normal,
+            let mode: FloatingPaneMode = overlay?.id == newId && overlay?.pluginCard?.placement == .overlay ? .maximized : .normal
+            next.append(FloatingPaneState(surfaceId: newId,
+                mode: mode,
                 rect: newRect,
                 zOrder: allocateZOrder()
             ))
         }
 
-        if !added.isEmpty { returnMaximizedTilesToGrid(&next) }
+        if !newTiles.isEmpty { returnMaximizedTilesToGrid(&next) }
         panes = next
         onPersistNeeded?()
     }
