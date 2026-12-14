@@ -167,6 +167,8 @@ extension Tako.SurfaceView {
             try container.encode(String(describing: id), forKey: .id)
             try container.encodeIfPresent(pwd, forKey: .pwd)
             try container.encodeIfPresent(pluginCard, forKey: .pluginCard)
+            try container.encodeIfPresent(localSessionName, forKey: .localSessionName)
+            try container.encodeIfPresent(remoteSession, forKey: .remoteSession)
             if hadPersistentSession { try container.encode(true, forKey: .persistent) }
         }
 

@@ -11,13 +11,13 @@
 import CryptoKit
 import Foundation
 
-/// The session runtime (zmx) as Tako keeps it for session-persistence:
+/// The session runtime (tako-session) as Tako keeps it for session-persistence:
 /// every version a live session may still need, each in a directory of its
 /// own, checked by content before it is run.
 ///
 /// The app bundle carries one runtime and a manifest with the SHA-256 of
 /// that signed file. Installing it copies it into
-/// `<root>/runtime/<id>/zmx`, where `id` is the version and the start of the
+/// `<root>/runtime/<id>/tako-session`, where `id` is the version and the start of the
 /// hash. A session records only that id; the path is always worked out here,
 /// never taken from the session's own metadata. Updating the app adds a new
 /// id and leaves the old ones. Guarded operations use the current verified
@@ -98,7 +98,7 @@ struct SessionRuntimeRegistry {
     /// Whether `dir` holds exactly this runtime: its record matches, the
     /// executable is a plain executable file with the recorded hash.
     private static func entryIsValid(_ dir: URL, _ manifest: Manifest) -> Bool {
-        let target = dir.appendingPathComponent("zmx")
+        let target = installedFile(dir)
         let recordURL = dir.appendingPathComponent("manifest.json")
         guard isPlainDirectory(dir), isPlainFile(target), isPlainFile(recordURL),
               FileManager.default.isExecutableFile(atPath: target.path),
@@ -107,6 +107,13 @@ struct SessionRuntimeRegistry {
               record == manifest
         else { return false }
         return (try? sha256(of: target)) == manifest.sha256
+    }
+
+    // Previously installed versions may still own terminals after an upgrade.
+    private static func installedFile(_ dir: URL) -> URL {
+        let current = dir.appendingPathComponent("tako-session")
+        if (try? FileManager.default.attributesOfItem(atPath: current.path)) != nil { return current }
+        return dir.appendingPathComponent("zmx")
     }
 
     static func sha256(of url: URL) throws -> String {
@@ -120,7 +127,7 @@ struct SessionRuntimeRegistry {
         guard let data = try? Data(contentsOf: manifestURL),
               let manifest = try? JSONDecoder().decode(Manifest.self, from: data)
         else { throw Failure.notBundled }
-        let executable = bundle.appendingPathComponent("Contents/Helpers/zmx")
+        let executable = bundle.appendingPathComponent("Contents/Helpers/tako-session")
         guard FileManager.default.isExecutableFile(atPath: executable.path) else { throw Failure.notBundled }
         return (manifest, executable)
     }
@@ -148,7 +155,17 @@ struct SessionRuntimeRegistry {
         guard try Self.sha256(of: executable) == manifest.sha256 else { throw Failure.bundledMismatch }
         let id = Self.id(for: manifest)
         let dir = try directory(for: id)
-        if Self.entryIsValid(dir, manifest) { return id }
+        if Self.entryIsValid(dir, manifest) {
+            let old = Self.installedFile(dir)
+            if old.lastPathComponent != "tako-session" {
+                let temporary = dir.appendingPathComponent(".upgrade-" + UUID().uuidString)
+                defer { try? FileManager.default.removeItem(at: temporary) }
+                try FileManager.default.copyItem(at: old, to: temporary)
+                guard try Self.sha256(of: temporary) == manifest.sha256 else { throw Failure.bundledMismatch }
+                try FileManager.default.moveItem(at: temporary, to: dir.appendingPathComponent("tako-session"))
+            }
+            return id
+        }
 
         // The whole entry is assembled beside the registry's entries and
         // moved in by renaming, so no lookup ever sees half of it.
@@ -159,7 +176,7 @@ struct SessionRuntimeRegistry {
         defer { try? fm.removeItem(at: staging) }
         try fm.createDirectory(at: staging, withIntermediateDirectories: false,
                                attributes: [.posixPermissions: 0o700])
-        let stagedExe = staging.appendingPathComponent("zmx")
+        let stagedExe = staging.appendingPathComponent("tako-session")
         try fm.copyItem(at: executable, to: stagedExe)
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stagedExe.path)
         try JSONEncoder().encode(manifest).write(to: staging.appendingPathComponent("manifest.json"))
@@ -190,7 +207,7 @@ struct SessionRuntimeRegistry {
               Self.isValid(manifest), Self.id(for: manifest) == id,
               Self.entryIsValid(dir, manifest)
         else { throw Failure.tampered(id) }
-        return dir.appendingPathComponent("zmx")
+        return Self.installedFile(dir)
     }
 
     /// The ids of every installed runtime.

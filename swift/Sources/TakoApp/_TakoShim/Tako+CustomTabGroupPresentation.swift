@@ -58,6 +58,16 @@ extension Tako.CustomTabGroup {
             }
         }
 
+        /// Selecting a tab should never restore a pane from its shelf.
+        static func visibleFocus(in controller: BaseTerminalController) -> Tako.SurfaceView? {
+            let canvas = controller.floatingCanvas
+            if let focused = controller.focusedSurface, controller.surfaceTree.contains(focused),
+               !canvas.isMinimized(focused.id) { return focused }
+            if let top = canvas.topmostVisiblePane?.surfaceId,
+               let visible = controller.surfaceTree.first(where: { $0.id == top }) { return visible }
+            return controller.surfaceTree.first(where: { !canvas.isMinimized($0.id) })
+        }
+
         func select(_ window: NSWindow) {
             guard windows.contains(window), !Self.closedWindows.contains(window) else { return }
             // Selecting the tab that is already chosen starts nothing new, so
@@ -71,7 +81,7 @@ extension Tako.CustomTabGroup {
                 guard window.isVisible, self.selectedWindow === window, self.visibleWindows.contains(window) else { return }
                 if let controller = (window.windowController as? TerminalController) ?? (window.delegate as? TerminalController) {
                     controller.reflowSurfaces(forcePtyResize: true)
-                    let focused = controller.focusedSurface ?? controller.surfaceTree.first
+                    let focused = Self.visibleFocus(in: controller)
                     controller.focusedSurface = focused
                     if let focused {
                         window.makeFirstResponder(focused)

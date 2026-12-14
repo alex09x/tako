@@ -65,16 +65,25 @@ final class PaneTitleStore: ObservableObject {
     /// overwritten.
     @discardableResult
     func setTitle(_ raw: String?, for id: UUID) -> SaveError? {
-        let trimmed = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            .components(separatedBy: .newlines).joined(separator: " ")
-        let name = trimmed.isEmpty ? nil : String(trimmed.prefix(Self.maxLength))
-        guard titles[Self.key(id)] != name else { return nil }
-        if let loadError { return .unreadableFile(loadError) }
+        setTitles([id: raw ?? ""])
+    }
+
+    func setTitles(_ updates: [UUID: String]) -> SaveError? {
         var next = titles
-        next[Self.key(id)] = name
+        var changed = [UUID]()
+        for (id, raw) in updates {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                .components(separatedBy: .newlines).joined(separator: " ")
+            let name = trimmed.isEmpty ? nil : String(trimmed.prefix(Self.maxLength))
+            guard titles[Self.key(id)] != name else { continue }
+            next[Self.key(id)] = name
+            changed.append(id)
+        }
+        guard !changed.isEmpty else { return nil }
+        if let loadError { return .unreadableFile(loadError) }
         if let failure = write(next) { return failure }
         titles = next
-        NotificationCenter.default.post(name: .takoPaneTitleDidChange, object: id)
+        for id in changed { NotificationCenter.default.post(name: .takoPaneTitleDidChange, object: id) }
         SessionSidebarStore.shared.objectWillChange.send()
         Tako.TabBarController.refreshAll()
         return nil

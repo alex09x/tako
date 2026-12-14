@@ -158,6 +158,7 @@ enum LayoutRecorder {
     static func record() {
         guard persistenceAvailable, let c = committer else { return }
         let journal = capture()
+        SharedLayoutSync.shared.capture(journal)
         let wasArmed = armed
         io.async {
             if wasArmed {
@@ -331,7 +332,7 @@ enum LayoutRecorder {
             var selected: NSWindow?
             for (index, tab) in entry.tabs.enumerated() {
                 guard let data = try? JSONSerialization.data(withJSONObject: tab),
-                      let state = try? decoder.decode(TerminalRestorableState.self, from: data),
+                      let state = try? decoder.decode(TerminalRestorableState.InternalState<LayoutJournal.PaneShape>.self, from: data),
                       let id = state.tabIdentifier,
                       let window = byTab.removeValue(forKey: id) else { continue }
                 if let controller = window.windowController as? TerminalController,

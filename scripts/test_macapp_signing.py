@@ -42,16 +42,16 @@ class SigningTests(unittest.TestCase):
         self.root = tempfile.TemporaryDirectory()
         self.addCleanup(self.root.cleanup)
         self.app = Path(self.root.name) / "Tako.app"
-        for relative in ["Contents/MacOS/Tako", "Contents/MacOS/takoctl", "Contents/Helpers/zmx"]:
+        for relative in ["Contents/MacOS/Tako", "Contents/MacOS/takoctl", "Contents/Helpers/tako-session"]:
             path = self.app / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"unsigned fixture")
             path.chmod(0o755)
-        self.helper = self.app / "Contents/Helpers/zmx"
+        self.helper = self.app / "Contents/Helpers/tako-session"
         self.manifest = self.app / "Contents/Resources/session-runtime.json"
         self.manifest.parent.mkdir(parents=True)
         # A candidate as built: the manifest records the helper it ships.
-        self.original = {"path": "Contents/Helpers/zmx",
+        self.original = {"path": "Contents/Helpers/tako-session",
                          "sha256": hashlib.sha256(b"unsigned fixture").hexdigest(), "guardedProtocol": 3,
                          "commit": "source fixture", "future_metadata": {"keep": True}}
         self.manifest.write_text(json.dumps(self.original))
@@ -77,11 +77,11 @@ class SigningTests(unittest.TestCase):
         self.assertEqual(digest, hashlib.sha256(self.helper.read_bytes()).hexdigest())
         self.assertEqual({k: v for k, v in current.items() if k != "sha256"},
                          {k: v for k, v in self.original.items() if k != "sha256"})
-        self.assertEqual([Path(c[-1]).name for c in calls if "--force" in c], ["zmx", "takoctl", "Tako.app"])
+        self.assertEqual([Path(c[-1]).name for c in calls if "--force" in c], ["tako-session", "takoctl", "Tako.app"])
         self.assertIn("--verify", calls[-1])
         outer = next(c for c in calls if "--force" in c and Path(c[-1]) == self.app)
         self.assertIn("--entitlements", outer)
-        self.assertTrue(all("--entitlements" not in c for c in calls if Path(c[-1]).name in ("zmx", "takoctl")))
+        self.assertTrue(all("--entitlements" not in c for c in calls if Path(c[-1]).name in ("tako-session", "takoctl")))
 
     def test_invalid_manifest_path_and_linked_helper_are_refused_before_signing(self):
         calls = []
@@ -112,13 +112,13 @@ class SigningTests(unittest.TestCase):
     def test_parent_directory_links_cannot_redirect_signing_outside_the_bundle(self):
         outside = Path(self.root.name) / "outside-helper"
         outside.mkdir()
-        (outside / "zmx").write_bytes(b"outside fixture")
+        (outside / "tako-session").write_bytes(b"outside fixture")
         self.helper.unlink()
         self.helper.parent.rmdir()
         self.helper.parent.symlink_to(outside)
         with self.assertRaises(ValueError):
             sign_bundle(self.app, "-", runner=lambda *a, **k: self.fail("outside signing is forbidden"))
-        self.assertEqual((outside / "zmx").read_bytes(), b"outside fixture")
+        self.assertEqual((outside / "tako-session").read_bytes(), b"outside fixture")
 
     def test_signer_failure_does_not_seal_or_publish_a_partial_candidate(self):
         calls = []
@@ -203,7 +203,7 @@ class SigningTests(unittest.TestCase):
         (checkout / "packaging/session-runtime.json").write_text(
             json.dumps({**pin, "executables": {"macos-arm64": asset}}))
         bundled = {**pin, "asset": asset["asset"], "assetSha256": asset["sha256"],
-                   "path": "Contents/Helpers/zmx", "sha256": hashlib.sha256(self.helper.read_bytes()).hexdigest()}
+                   "path": "Contents/Helpers/tako-session", "sha256": hashlib.sha256(self.helper.read_bytes()).hexdigest()}
         self.manifest.write_text(json.dumps(bundled))
         verify_runtime_pin(self.app, checkout)
         original = self.helper.read_bytes()

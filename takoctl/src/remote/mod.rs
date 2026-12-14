@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 
 mod install;
+mod pane;
 mod signals;
 #[cfg(test)]
 mod tests;
@@ -59,6 +60,18 @@ fn dispatch(argv: &[String]) -> Option<ExitCode> {
 
 pub fn entry(args: Vec<String>) -> ExitCode {
     let mut argv = &args[1..];
+    if let [cmd, name, shell @ ..] = argv
+        && cmd == "__local-pane"
+    {
+        let args: Vec<_> = shell.iter().map(String::as_str).collect();
+        return match pane::connect(name, &args) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("Tako Server: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if let [flag, rest @ ..] = argv
         && flag == "--share-ssh"
     {

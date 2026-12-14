@@ -186,7 +186,7 @@ public let knownTakoConfigKeys: Set<String> = [
     "tab-status-color-error", "tab-status-color-idle",
     "app-appearance", "status-show", "status-animate",
     "sidebar-count-waiting", "sidebar-count-error", "sidebar-count-done",
-    "sidebar-style", "sidebar-group", "sidebar-text-size", "sidebar-secondary-text",
+    "sidebar-style", "sidebar-group", "sidebar-text-size", "sidebar-secondary-text", "sidebar-server-icon",
     "activity-alert", "activity-sound-needs-you", "activity-sound-done", "activity-sound-failed",
 ]
 

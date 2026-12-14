@@ -84,7 +84,7 @@ class PrebuiltTests(unittest.TestCase):
         git(self.root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x")
         self.app = os.path.join(self.root, "target/macapp/Tako.app")
         for rel, body in [("Contents/MacOS/Tako", "exe"), ("Contents/MacOS/takoctl", "ctl"),
-                          ("Contents/Helpers/zmx", "zmx"), ("Contents/_CodeSignature/CodeResources", "seal")]:
+                          ("Contents/Helpers/tako-session", "zmx"), ("Contents/_CodeSignature/CodeResources", "seal")]:
             os.makedirs(os.path.dirname(os.path.join(self.app, rel)), exist_ok=True)
             with open(os.path.join(self.app, rel), "w") as f:
                 f.write(body)
@@ -114,7 +114,7 @@ class PrebuiltTests(unittest.TestCase):
         self.assertEqual(self.manifest["build"]["codesign"], "-")
         self.assertEqual(self.manifest["build"]["bundle_id"], "com.tako-core.terminal.prebuilt")
         self.assertIn("swift/Package.resolved", self.manifest["pins"])
-        self.assertIn("Contents/Helpers/zmx", self.manifest["app"])
+        self.assertIn("Contents/Helpers/tako-session", self.manifest["app"])
         self.assertTrue(self.manifest["build"]["with_zmx"])
         self.assertEqual(set(self.manifest["runner"]), {"tako-e2e", "tako-e2e.inputs"})
         prebuilt.verify(self.out, True, self.root, ENV, self.current())
@@ -240,10 +240,10 @@ class PrebuiltTests(unittest.TestCase):
             prebuilt.verify(self.out, False, self.root, ENV, self.current())
         with open(exe, "w") as f:
             f.write("exe")
-        os.remove(os.path.join(self.out, "Tako.app/Contents/Helpers/zmx"))
-        with self.assertRaisesRegex(prebuilt.Mismatch, "missing Contents/Helpers/zmx"):
+        os.remove(os.path.join(self.out, "Tako.app/Contents/Helpers/tako-session"))
+        with self.assertRaisesRegex(prebuilt.Mismatch, "missing Contents/Helpers/tako-session"):
             prebuilt.verify(self.out, False, self.root, ENV, self.current())
-        with open(os.path.join(self.out, "Tako.app/Contents/Helpers/zmx"), "w") as f:
+        with open(os.path.join(self.out, "Tako.app/Contents/Helpers/tako-session"), "w") as f:
             f.write("zmx")
         with open(os.path.join(self.out, "Tako.app/Contents/extra"), "w") as f:
             f.write("?")
@@ -263,7 +263,7 @@ class PrebuiltTests(unittest.TestCase):
             prebuilt.verify(self.out, False, self.root, ENV, self.current())
 
     def test_persistence_requires_the_session_runtime(self):
-        os.remove(os.path.join(self.app, "Contents/Helpers/zmx"))
+        os.remove(os.path.join(self.app, "Contents/Helpers/tako-session"))
         bare = os.path.join(self.tmp, "bare")
         prebuilt.pack(self.app, bare, None, self.root, ENV)
         with self.assertRaisesRegex(prebuilt.Mismatch, "session runtime"):

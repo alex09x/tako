@@ -92,6 +92,11 @@ struct LivingSurfaceSpecTests {
                                       workingDirectory: "/Users/a/tako/", parentWorkingDirectory: "/Users/a/tako",
                                       isChild: true)
         #expect(same.paneDirectoryToShow == nil)
+        #expect(same.compactPaneTag == nil)
+        let idle = SessionSidebarItem(id: "d", index: 1, isSelected: false, title: "web",
+                                      workingDirectory: "/Users/a/web", isChild: true, label: "pane 2")
+        #expect(idle.compactPaneTag == nil)
+        #expect(idle.paneDirectoryToShow == nil)
         let other = SessionSidebarItem(id: "c", index: 0, isSelected: false, title: "npm",
                                        workingDirectory: "/Users/a/web", parentWorkingDirectory: "/Users/a/tako",
                                        isChild: true)

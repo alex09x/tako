@@ -102,9 +102,9 @@ fn test_input_rejects_unsupported_automation_permissions() {
             if let Some(target) = target {
                 argv.extend(["--target".into(), target.into()]);
             }
-            let error = parse(&argv)
-                .err()
-                .expect("unsupported input action accepted");
+            let Err(error) = parse(&argv) else {
+                panic!("unsupported input action accepted");
+            };
             assert_eq!(
                 error,
                 format!(

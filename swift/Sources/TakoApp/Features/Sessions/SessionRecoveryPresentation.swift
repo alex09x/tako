@@ -42,6 +42,12 @@ enum SessionRecoveryPresentation {
         Task { @MainActor in
             defer { busy = false }
             guard await warnIfNeeded(app: app) else { return }
+            let serverMode = !LocalPaneLaunch.isolatedTest
+            // Only an existing registry can contain orphaned pre-server PTYs.
+            if serverMode && !FileManager.default.fileExists(atPath: registry.runtimes.path) {
+                if showEmpty, let window = await noticeWindow() { LocalSessionServer.shared.resume(in: window) }
+                return
+            }
             guard app.config.sessionPersistence || showEmpty else { return }
             let candidates: [SessionRecoveryInventory.Candidate] = await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .utility).async {
@@ -50,6 +56,19 @@ enum SessionRecoveryPresentation {
                         records: records, registry: registry, guardedRuntime: client, home: home,
                         openIDs: openIDs, openRuntimes: openRuntimes))
                 }
+            }
+            if serverMode && showEmpty, let window = await noticeWindow() {
+                if !candidates.isEmpty {
+                    let choice = await TerminalDialogView.choose(in: window, title: "Recover Sessions",
+                        lines: TUIText.plain("Older sessions are available on this Mac.", width: 52),
+                        choices: [.init(title: "Cancel", kind: .normal), .init(title: "Tako Server", kind: .normal),
+                                  .init(title: "Older Sessions", kind: .normal)],
+                        selected: 0, cancelIndex: 0, theme: nil)
+                    if choice == 0 { return }
+                    if choice == 2 { await present(candidates, app: app, records: records, showEmpty: true); return }
+                }
+                LocalSessionServer.shared.resume(in: window)
+                return
             }
             await present(candidates, app: app, records: records, showEmpty: showEmpty)
         }

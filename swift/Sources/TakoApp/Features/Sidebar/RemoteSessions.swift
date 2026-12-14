@@ -13,7 +13,13 @@ import TakoRemote
 /// Remember addresses, but connect only when the user explicitly selects a host.
 @MainActor
 final class RemoteSessions: ObservableObject {
-    static let shared = RemoteSessions(defaults: .tako)
+    static let shared: RemoteSessions = {
+        let store = RemoteSessions(defaults: .tako)
+        store.loadServerLayout = { try await SharedLayoutSync.shared.load($0) }
+        return store
+    }()
+
+    var loadServerLayout: (Host) async throws -> Void = { _ in }
 
     struct Host: Hashable, Identifiable {
         let address: String
@@ -46,7 +52,22 @@ final class RemoteSessions: ObservableObject {
     let tool: () -> String?
     let defaults: UserDefaults?
     @Published var saved: [Host] = []
+    static let pausedKey = "TakoDisconnectedServers.v1"
+    @Published private(set) var paused = Set<Host>()
+    private var epochs: [Host: Int] = [:]
+
+    func epoch(_ host: Host) -> Int { epochs[host, default: 0] }
+
+    func pause(_ host: Host, _ value: Bool) {
+        if value { paused.insert(host) } else { paused.remove(host) }
+        defaults?.set(paused.map(\.destination).sorted(), forKey: Self.pausedKey)
+    }
+    @Published var bindings = [String: Connection]()
+    @Published var collapsed = Set<Host>()
+    @Published var creating = Set<Host>()
+    @Published var order: [String] = []
     @Published var pending: Set<Host> = []
+    @Published var forgetting: Set<Host> = []
     private let interval: (Group) -> Duration
 
     init(defaults: UserDefaults? = nil, tool: @escaping () -> String? = { CommandLineTool.bundled },
@@ -54,12 +75,28 @@ final class RemoteSessions: ObservableObject {
         self.tool = tool
         self.defaults = defaults
         self.interval = interval
+        paused = Set((defaults?.stringArray(forKey: Self.pausedKey) ?? []).compactMap(Host.parse))
+        order = defaults?.stringArray(forKey: "RemoteSidebarOrder") ?? []
         var seen = Set<Host>()
         saved = (defaults?.stringArray(forKey: Self.savedKey) ?? []).compactMap(Host.parse)
             .filter { seen.insert($0).inserted }
     }
 
+    func ensureObserved(_ host: Host) {
+        if !groups.contains(where: { $0.host == host }) { observe(host) }
+    }
+
     func observe(_ host: Host) {
+        if paused.contains(host) {
+            pause(host, false)
+            for (key, link) in bindings where key.hasPrefix(host.id + "/") {
+                guard let pane = link.pane, pane.pty == nil, pane.remoteSession?.host == host,
+                      let win = pane.window ?? BaseTerminalController.owningController(for: pane)?.window,
+                      !Tako.CustomTabGroup.isClosed(win) else { continue }
+                link.pendingRestore = true
+                pane.crab.reconnecting()
+            }
+        }
         if let index = groups.firstIndex(where: { $0.host == host }) {
             groups[index].failure = nil
         } else {
@@ -80,14 +117,30 @@ final class RemoteSessions: ObservableObject {
                 choices: [.init(title: "Cancel", kind: .normal), .init(title: "Connect", kind: .normal)],
                 selected: 0, cancelIndex: 0, theme: nil)
             guard choice == 1, surface.window === window else { reply(false, nil); return }
-            let connected = await connect(host, in: window, newShell: false)
+            let connected = await connect(host, in: window)
             reply(connected, nil)
         }
     }
 
     func hide(_ host: Host) {
+        epochs[host, default: 0] += 1
+        pause(host, true)
         requests.removeValue(forKey: host)?.cancel()
+        for (identity, link) in bindings where identity.hasPrefix(host.id + "/") {
+            guard let pane = link.pane else { continue }
+            link.pendingRestore = false
+            park(pane)
+        }
         groups.removeAll { $0.host == host }
+    }
+
+    /// Apply one host's response only while that host remains observed.
+    func receive(_ next: Group) {
+        guard let i = groups.firstIndex(where: { $0.host == next.host }) else { return }
+        var snapshot = next
+        if snapshot.failure != nil { snapshot.rows = groups[i].rows }
+        if groups[i] != snapshot { groups[i] = snapshot }
+        resumePending(snapshot)
     }
 
     func refresh(_ host: Host, automatic: Bool = false) {
@@ -114,8 +167,8 @@ final class RemoteSessions: ObservableObject {
             } catch {
                 next.failure = error.localizedDescription
             }
-            guard !Task.isCancelled, let i = groups.firstIndex(where: { $0.host == host }) else { return }
-            if groups[i] != next { groups[i] = next }
+            guard !Task.isCancelled else { return }
+            receive(next)
             do { try await Task.sleep(for: interval(next)) } catch { return }
             guard !Task.isCancelled else { return }
             requests[host] = nil
@@ -124,111 +177,34 @@ final class RemoteSessions: ObservableObject {
     }
 
     func open(_ host: Host, row: Row?, in window: NSWindow?) {
-        guard groups.contains(where: { $0.host == host && $0.failure == nil }) else { return }
-        guard let cli = CommandLineTool.bundled,
-              let controller = window?.windowController as? BaseTerminalController,
+        guard !paused.contains(host), let window, let controller = window.windowController as? BaseTerminalController,
               let surface = controller.focusedSurface ?? controller.surfaceTree.first else { return }
-        let args = row.map { ["attach", host.address, $0.name, "--reconnect"] } ?? ["run", host.address, "--", "/bin/sh", "-l"]
-        let argv = [cli, "--share-ssh"] + host.prefix + ["remote"] + args
-        do { _ = try ControlLayout.newTab(beside: surface, args: ["argv": .array(argv.map(JSON.string))]) }
-        catch {
-            guard let window else { return }
-            Task { await TerminalDialogView.alert(in: window, title: "Remote Session",
-                                                   message: error.localizedDescription, theme: nil) }
+        if let row {
+            attach(host, row, beside: surface, in: window)
+            return
         }
-    }
-}
-
-struct RemoteSessionRows: View {
-    let window: NSWindow?
-    @ObservedObject private var store = RemoteSessions.shared
-    @State private var collapsed = Set<RemoteSessions.Host>()
-
-    private var listHeight: CGFloat {
-        var height = 12 + 28 * (store.disconnected.count + store.pending.count)
-        for group in store.groups {
-            height += collapsed.contains(group.host) ? 28 : 52 + group.rows.count * 24
-        }
-        return min(200, CGFloat(height))
-    }
-
-    var body: some View {
-        if !store.groups.isEmpty || !store.saved.isEmpty || !store.pending.isEmpty {
-            HStack {
-                Text("REMOTE SERVERS").font(.system(size: 10, weight: .semibold, design: .monospaced))
-                Spacer()
-                Button { store.prompt(in: window) } label: { Image(systemName: "plus") }
-                    .help("Add Remote Server").accessibilityLabel("Add Remote Server")
-            }.foregroundStyle(.secondary).buttonStyle(.plain).padding(.horizontal, 12).padding(.top, 8)
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(store.disconnected) { host in
-                        Button { store.start(host, in: window) } label: {
-                            HStack {
-                                Image(systemName: "network")
-                                Text(host.id).lineLimit(1)
-                                Spacer()
-                                Text("Connect")
-                            }
-                        }
-                    }
-                    ForEach(store.pending.sorted(by: { $0.id < $1.id })) { host in
-                        Text("Checking \(host.id)…").foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    ForEach(store.groups) { group in server(group) }
-                }.padding(10)
-            }
-            .font(.system(size: 11, design: .monospaced)).buttonStyle(.plain)
-            .frame(height: listHeight)
-            Divider()
-        }
-    }
-
-    @ViewBuilder private func server(_ group: RemoteSessions.Group) -> some View {
-        let host = group.host
-        HStack {
-            Button {
-                if !collapsed.insert(host).inserted { collapsed.remove(host) }
-            } label: {
-                HStack {
-                    Image(systemName: collapsed.contains(host) ? "chevron.right" : "chevron.down")
-                    Text(host.id).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                    Text("\(group.rows.count)").foregroundStyle(.secondary)
+        guard !forgetting.contains(host), creating.insert(host).inserted else { return }
+        let generation = epoch(host)
+        Task {
+            defer { creating.remove(host) }
+            do {
+                // Omit the program so Tako Server uses the account's login shell.
+                let name = "shell-" + UUID().uuidString.prefix(8).lowercased()
+                let created = try await run(host, ["remote", "create"], as: Row.self, afterHost: [name])
+                guard epoch(host) == generation, let i = groups.firstIndex(where: { $0.host == host }) else { return }
+                requests.removeValue(forKey: host)?.cancel()
+                groups[i].loading = false
+                if !groups[i].rows.contains(where: { $0.name == created.name }) {
+                    groups[i].rows.append(created)
                 }
+                collapsed.remove(host)
+                refresh(host, automatic: true)
+                guard surface.window === window else { return }
+                attach(host, created, beside: surface, in: window)
+            } catch {
+                await TerminalDialogView.alert(in: window, title: "Remote Session",
+                                               message: error.localizedDescription, theme: nil)
             }
-            Spacer()
-            Button { store.refresh(host) } label: { Image(systemName: "arrow.clockwise") }
-                .help("Refresh remote sessions").disabled(group.loading)
-            Button { store.open(host, row: nil, in: window) } label: { Image(systemName: "plus") }
-                .help("New remote shell").disabled(group.loading || group.failure != nil)
-            Button { store.hide(host) } label: { Image(systemName: "xmark") }
-                .help("Disconnect and keep sessions running")
         }
-        if !collapsed.contains(host) {
-            if group.loading {
-                Text("Connecting…").foregroundStyle(.secondary)
-            } else if let error = group.failure {
-                Button("Offline · Check server") { store.start(host, in: window) }
-                    .help(error).foregroundStyle(.orange)
-            } else if group.rows.isEmpty {
-                Text("No remote sessions").foregroundStyle(.secondary)
-            }
-            ForEach(group.rows) { row in session(row, host: host) }
-        }
-    }
-
-    private func session(_ row: RemoteSession, host: RemoteSessions.Host) -> some View {
-        Button { store.open(host, row: row, in: window) } label: {
-            HStack {
-                Image(systemName: "terminal")
-                Text(row.name).lineLimit(1)
-                Spacer()
-                if let progress = row.signal?.progress, let n = Int(progress) {
-                    Text("\(n)%").foregroundStyle(.orange)
-                }
-                Text(row.signal?.status ?? (row.clients > 0 ? "Attached" : "PID \(row.pid)"))
-                    .foregroundStyle(.secondary).lineLimit(1)
-            }.contentShape(Rectangle())
-        }.help("Attach to \(row.name) on \(host.id)").disabled(row.clients > 0)
     }
 }

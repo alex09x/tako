@@ -27,7 +27,7 @@ compared) is checked in tako-core by its `scripts/verify-reproducible-build.sh`.
 
 ### 1.2 The session runtime
 
-The session runtime bundled at `Contents/Helpers/zmx` is tako-session as
+The session runtime bundled at `Contents/Helpers/tako-session` is tako-session as
 tako-core released it. [`packaging/session-runtime.json`](../packaging/session-runtime.json)
 pins the release tag, its commit and the SHA-256 of every downloaded file (the
 executable per platform and its notices); `scripts/session_runtime.py` refuses

@@ -42,22 +42,19 @@ struct SessionSidebarWorkspaceHeaderView: View {
     private var chrome: SidebarChromeMetrics { .of(style) }
 
     var body: some View {
-        let rowContentHeight: CGFloat = group.attentionCount > 0 ? 15 : 13
-        HStack(spacing: 7) {
+        let grid = SidebarSectionGrid(style)
+        HStack(spacing: grid.gap) {
             Button(action: onToggleCollapse) {
-                Text(group.isCollapsed ? "▸" : "▾")
-                    .font(Font(T.monoFont(size: 9, weight: .regular)))
-                    .foregroundColor(Color(nsColor: T.faint))
-                    .frame(width: 10, height: 13, alignment: .center)
-                    .contentShape(Rectangle())
+                SidebarSectionChevron(collapsed: group.isCollapsed, grid: grid)
             }
             .buttonStyle(.plain)
             .help(group.isCollapsed ? "Expand workspace" : "Collapse workspace")
 
-            HStack(spacing: 7) {
+            HStack(spacing: grid.gap) {
                 Circle()
                     .fill(Color(nsColor: workspaceDotColor))
                     .frame(width: 7, height: 7)
+                    .frame(width: grid.glyph, height: grid.height)
                     .overlay {
                         if let actions {
                             let id = "SidebarWorkspaceColorDot-\(idKey)"
@@ -94,11 +91,7 @@ struct SessionSidebarWorkspaceHeaderView: View {
                             .background(RoundedRectangle(cornerRadius: 4).fill(Color(nsColor: T.claw)))
                     }
 
-                    Text("\(group.sessionCount)")
-                        .font(Font(T.monoFont(size: 10.5, weight: .medium)))
-                        .foregroundColor(Color(nsColor: T.dim))
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
+                    SidebarSectionCount(count: group.sessionCount)
                 }
                 .opacity(hovering && actions != nil ? 0 : 1)
 
@@ -123,11 +116,10 @@ struct SessionSidebarWorkspaceHeaderView: View {
             .onTapGesture(perform: onSelectWorkspace)
         }
         .onHover { hovering = $0 }
-        .frame(height: rowContentHeight)
+        .frame(height: grid.height)
         .padding(.top, chrome.headingTop)
-        // A01 `.ws`: 8 pt margin + 6/4 pt padding.
-        .padding(.leading, 14)
-        .padding(.trailing, 12)
+        .padding(.leading, grid.leading)
+        .padding(.trailing, grid.trailing)
         .padding(.bottom, 5)
     }
 }

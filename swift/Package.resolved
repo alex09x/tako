@@ -5,8 +5,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/alex09x/tako-core.git",
       "state" : {
-        "revision" : "b24e29c2b6246e211049f5e80c1b5faf77908897",
-        "version" : "0.2.0"
+        "revision" : "40e4073ba3a8c48b241335f3dc70da5c630aa6dd",
+        "version" : "0.2.2"
       }
     }
   ],

@@ -18,8 +18,8 @@ import TakoCoreUI
 
 extension Tako {
     open class SurfaceView: TakoTerminalNSView, Identifiable, ObservableObject, Codable, TakoTerminalNSViewDelegate, SecureInputCheckable {
-        /// Identity carried across a layout restore (see the Codable
-        /// conformance below); nil for a surface created fresh.
+        var localSessionName: String?
+        var remoteSession: RemotePaneIdentity?
         public var restoredID: String?
         @Published var pluginCard: PluginCard?
         public typealias ID = UUID
@@ -193,6 +193,8 @@ extension Tako {
                 ?? (inheritWorkingDirectory ? Tako.focusedWorkingDirectory : nil)
                 ?? app.map { Tako.resolvedWorkingDirectory($0.config) }
             if let card = baseConfig?.pluginCard { preparePluginCard(card, directory: inherited); return }
+            localSessionName = baseConfig?.localSessionName
+            remoteSession = baseConfig?.remoteSession
             setupCoreAndPty(workingDir: inherited, restoring: baseConfig?.restoredSnapshot,
                             restored: baseConfig?.isRestored ?? false,
                             hadPersistentSession: baseConfig?.hadPersistentSession ?? false,
@@ -209,11 +211,9 @@ extension Tako {
 
         var attentionCancellables: [AnyCancellable] = []
 
-        required public init?(coder: NSCoder) {
-            nil
-        }
+        required public init?(coder: NSCoder) { nil }
 
-        public enum CodingKeys: String, CodingKey { case id, pwd, persistent, pluginCard }
+        public enum CodingKeys: String, CodingKey { case id, pwd, persistent, pluginCard, localSessionName, remoteSession }
 
         public required convenience init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -222,6 +222,8 @@ extension Tako {
             let persistent = (try? container.decode(Bool.self, forKey: .persistent)) ?? false
             let (app, initial, uuid) = Self.decodeRestorationConfig(savedID: savedID, savedPwd: savedPwd, persistent: persistent)
             var base = initial
+            base.localSessionName = try container.decodeIfPresent(String.self, forKey: .localSessionName)
+            base.remoteSession = try container.decodeIfPresent(RemotePaneIdentity.self, forKey: .remoteSession)
             base.pluginCard = try container.decodeIfPresent(PluginCard.self, forKey: .pluginCard)
             self.init(app, baseConfig: base, uuid: uuid)
             self.restoredID = savedID

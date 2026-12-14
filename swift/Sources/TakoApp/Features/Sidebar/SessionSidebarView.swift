@@ -21,6 +21,7 @@ struct SessionSidebarView: View {
     let windowIsPresented: Bool
 
     @ObservedObject var store: SessionSidebarStore
+    @ObservedObject var remote = RemoteSessions.shared
     @ObservedObject var workspaceStore: WorkspaceStore
     @ObservedObject private var notificationStore = NotificationStore.shared
     @ObservedObject private var subagentStore = SubagentHierarchyStore.shared
@@ -90,27 +91,8 @@ struct SessionSidebarView: View {
         )
     }
 
-    private var workspaceGroups: [SessionSidebarWorkspaceGroup] {
-        store.workspaceGroups(for: targetWindow, workspaceStore: workspaceStore,
-                              ignoringWorkspaceCollapse: sidebarPreferences.sidebarGrouping == .status)
-    }
-
     /// The rows in the order shown, which the arrow keys walk.
-    var items: [SessionSidebarItem] {
-        let groups = workspaceGroups
-        return groupedRows(groups)?.flatMap { $0.rows.map(\.item) } ?? groups.flatMap(\.items)
-    }
-
-    private static func sessionCount(_ groups: [SessionSidebarWorkspaceGroup], _ items: [SessionSidebarItem]) -> Int {
-        let sum = groups.reduce(0) { $0 + $1.sessionCount }
-        return sum > 0 ? sum : items.filter { !$0.isChild }.count
-    }
-
-    private static func attentionCount(_ groups: [SessionSidebarWorkspaceGroup], _ items: [SessionSidebarItem]) -> Int {
-        let sum = groups.reduce(0) { $0 + $1.attentionCount }
-        if sum > 0 { return sum }
-        return items.filter { !$0.isChild && ($0.needsAttention || $0.surfaceState == .waiting || $0.surfaceState == .failed) }.count
-    }
+    var items: [SessionSidebarItem] { sidebarList().items }
 
     /// No animation frames anywhere: the window is hidden or the app away.
     var motionPaused: Bool {
@@ -138,19 +120,17 @@ struct SessionSidebarView: View {
         let _ = chromeRevision
         // Keep the native search editor mounted; only the expensive list is
         // suspended. Tab selection retains its existing terminal-focus policy.
-        let groups = windowIsPresented ? workspaceGroups : []
-        // Grouped by status, the arrow keys walk the rows in the order shown.
-        let buckets = groupedRows(groups)
-        let flatItems = buckets.map { $0.flatMap { $0.rows.map(\.item) } } ?? groups.flatMap(\.items)
-        let totalSessions = Self.sessionCount(groups, flatItems)
-        let waitingCount = Self.attentionCount(groups, flatItems)
+        let list = sidebarList()
+        let groups = list.groups
+        let flatItems = list.items
+        let totalSessions = groups.reduce(0) { $0 + $1.sessionCount } + list.servers.reduce(0) { $0 + $1.count }
+        let waitingCount = groups.reduce(0) { $0 + $1.attentionCount } + list.servers.reduce(0) { $0 + $1.attentionCount }
         let counts = windowIsPresented ? store.attentionCounts(for: targetWindow, preferences: presentation.preferences,
                                                                workspaceStore: workspaceStore) : SidebarAttentionCounts()
 
         VStack(spacing: 0) {
             headerView(sessionCount: totalSessions, attentionCount: waitingCount)
             PluginIndicatorStrip(window: targetWindow, slot: "sidebar")
-            if windowIsPresented { RemoteSessionRows(window: targetWindow) }
             searchBar
             if SidebarChromeMetrics.showsSegments(style: sidebarPreferences.sidebarStyle,
                                                    grouping: sidebarPreferences.sidebarGrouping) {
@@ -158,7 +138,7 @@ struct SessionSidebarView: View {
             }
 
             VStack(spacing: 0) {
-                if windowIsPresented { tabListView(groups: groups, buckets: buckets, flatItems: flatItems) }
+            if windowIsPresented { tabListView(list) }
             }
             // Rows carry the reference's own 8 pt margins (A01 `.row`, `.ws`).
             .padding(.horizontal, 0)
@@ -272,12 +252,13 @@ struct SessionSidebarView: View {
             toggleCollapse: { [store] in store.toggleWorkspaceCollapsed(group.id) })
     }
 
-    private func tabListView(groups: [SessionSidebarWorkspaceGroup], buckets: [SidebarStatusBucket]?,
-                             flatItems: [SessionSidebarItem]) -> some View {
-        ScrollViewReader { proxy in
+    private func tabListView(_ list: SidebarList) -> some View {
+        let (groups, buckets, flatItems) = (list.groups, list.buckets, list.items)
+        let (servers, keys) = (list.servers, list.keys)
+        return ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: true) {
                 LazyVStack(spacing: 0) {
-                    if groups.isEmpty || (flatItems.isEmpty && groups.allSatisfy({ !$0.isCollapsed })) {
+                    if servers.isEmpty && (groups.isEmpty || (flatItems.isEmpty && groups.allSatisfy({ !$0.isCollapsed }))) {
                         Text("No tabs match filter")
                             .font(Font(T.monoFont(size: 11)))
                             .foregroundColor(Color(nsColor: T.dim))
@@ -289,8 +270,15 @@ struct SessionSidebarView: View {
                             case .row(let row): sessionRow(row.item, flatItems: flatItems, workspace: row.workspace)
                             }
                         }
-                    } else {
-                        ForEach(groups) { wsGroup in
+                    }
+                    ForEach(keys, id: \.self) { key in
+                        if let section = servers.first(where: { $0.id == key }) {
+                            RemoteSidebarGroup(store: remote, group: section.group, window: targetWindow,
+                                               keys: keys, count: section.count, icon: sidebarPreferences.serverIcon)
+                            ForEach(section.items) { item in
+                                hostRow(item, section: section, list: list)
+                            }
+                        } else if let wsGroup = groups.first(where: { $0.id.uuidString == key }) {
                             SidebarWorkspaceDropTarget(
                                 group: wsGroup,
                                 onToggleCollapse: { store.toggleWorkspaceCollapsed(wsGroup.id) },
@@ -371,8 +359,8 @@ struct SessionSidebarView: View {
             .onKeyPress(.return) {
                 if SidebarRenameEditor.shared.isEditing(in: targetWindow) { return .ignored }   // this sidebar's rename field has these keys
                 if NSEvent.modifierFlags.contains(.option) { jumpToNextWaiting(); return .handled }
-                if selectedIndex >= 0 && selectedIndex < items.count {
-                    store.selectTab(item: items[selectedIndex], in: targetWindow, workspaceStore: workspaceStore)
+                if flatItems.indices.contains(selectedIndex) {
+                    selectSidebarItem(flatItems[selectedIndex], list: list)
                 }
                 return .handled
             }

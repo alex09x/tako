@@ -160,7 +160,7 @@ enum CommandLineTool {
             Task { @MainActor in
                 let answer = await TerminalDialogView.choose(
                     in: window, title: "Install the takoctl command?",
-                    lines: TUIText.plain("Install takoctl and, if available, the short name tako. Run tako to launch the app or tako tree to list panes.", width: 56),
+                lines: TUIText.plain("Install takoctl and, if available, the short name tako. Run tako for help or tako tree to list panes.", width: 56),
                     choices: [.init(title: "Not Now", kind: .normal),
                               .init(title: "Don't Ask Again", kind: .normal),
                               .init(title: "Install", kind: .primary)],

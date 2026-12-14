@@ -174,13 +174,15 @@ struct SessionSidebarVisualTreeTests {
         // Level 2: Tab 1 split pane children
         #expect(gBackend.items[1].isChild)
         #expect(gBackend.items[1].title == "API Server")
-        #expect(gBackend.items[1].label == "pane 1")
+        #expect(gBackend.items[1].label == nil)
+        #expect(gBackend.items[1].compactPaneTag == nil)
         #expect(gBackend.items[1].status == .working)
         #expect(gBackend.items[1].indentationLevel == 2)
 
         #expect(gBackend.items[2].isChild)
         #expect(gBackend.items[2].title == "DB Migration")
-        #expect(gBackend.items[2].label == "pane 2")
+        #expect(gBackend.items[2].label == nil)
+        #expect(gBackend.items[2].compactPaneTag == nil)
         #expect(gBackend.items[2].status == .needsApproval)
         #expect(gBackend.items[2].needsAttention)
         #expect(gBackend.items[2].indentationLevel == 2)

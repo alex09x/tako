@@ -65,7 +65,7 @@ func runSessionNameCollisionScenario(_ d: Driver) throws {
     let sameName = id.uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     let other = Process()
     other.executableURL = URL(fileURLWithPath: "/usr/bin/script")
-    other.arguments = ["-q", "/dev/null", d.appURL.appendingPathComponent("Contents/Helpers/zmx").path,
+    other.arguments = ["-q", "/dev/null", d.appURL.appendingPathComponent("Contents/Helpers/tako-session").path,
                        "attach", "--create-only", "--labels", "tako-gen=ffffffffffffffffffffffffffffffff",
                        sameName, "/bin/sh", "-c", "echo $$ > \(d.path("other-runtime-pid")); exec /bin/sh -i"]
     var otherEnv = ProcessInfo.processInfo.environment
@@ -116,7 +116,7 @@ func runSessionNameCollisionScenario(_ d: Driver) throws {
     let name = id.uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     func readLabels() throws -> String {
         let get = Process()
-        get.executableURL = d.appURL.appendingPathComponent("Contents/Helpers/zmx")
+        get.executableURL = d.appURL.appendingPathComponent("Contents/Helpers/tako-session")
         get.arguments = ["get", name]
         var env = ProcessInfo.processInfo.environment
         for key in ["ZMX_SESSION", "ZMX_SESSION_PREFIX", "ZMX_DIR"] { env.removeValue(forKey: key) }

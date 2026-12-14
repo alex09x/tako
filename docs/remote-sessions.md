@@ -9,6 +9,47 @@ a supported runtime and a host that stays awake are prerequisites. Rebooting
 the host ends its processes. On systems that reap user processes on logout,
 configure an appropriate user service before relying on unattended work.
 
+## Local server
+
+Installed copies register Tako Server as a macOS login item. The crab in
+the menu bar opens the server status and session list. Closing the terminal
+leaves the server running. A new local shell starts the broker on demand if
+it has stopped. macOS controls whether a login item may launch.
+
+Windows, tabs, splits, Quick Terminal and explicit commands use the bundled
+TRP client over a private Unix socket. An older persistent pane can reattach
+to its existing runtime. A standalone pane without a persistent session
+opens a new server shell in the saved directory. Existing TRP clients
+attach directly. Ctrl+backslash detaches
+a client. Choose **+ → Resume Local Session…** to reconnect. Use `exit` in
+the shell to end it.
+
+Brokers advertising `layout.v1` persist their layout in ~/.tako-layout/layout.json.
+Use `tako --json server layout get` locally or `tako --json remote layout HOST get`
+over SSH. Each broker gets its own part of the tree, including window frames,
+tab order, split ratios, pane rectangles, stacking, focus and minimize shelf.
+The Mac retains a local recovery journal for relaunch and offline use. After a
+reboot a missing generated local session starts a fresh shell in its directory.
+
+Adding or connecting to a server restores its saved layout automatically when
+this Mac has no panes open for that host. **Restore Server Layout** in the
+server menu retries the import. An existing writer keeps
+its PTY. Detach there and press Return in the waiting pane to reconnect.
+The server checks revisions on writes. A client with an older copy keeps
+its local changes separate until the newer layout is restored.
+
+## Remote panes on relaunch
+
+The desktop journal keeps the host, port, session name, PID and creation time
+alongside each remote pane's UUID. The workspace, split tree, canvas geometry,
+focus and minimize shelf use the same records as local panes. Only a saved host
+can reconnect automatically. A missing, busy or replaced session stays offline.
+Press Return in the pane to retry. A clean shell exit closes its client.
+
+In Settings → Interface → Sidebar, choose a remote server icon. The config key
+is `sidebar-server-icon`. Choices are `rack` (default), `terminal`, `cloud`,
+`globe` and `dot`.
+
 ## Architecture and trust
 
 - OpenSSH authenticates both ends and encrypts the connection. Use the user's
@@ -61,7 +102,7 @@ implemented subset.
 
 ## Getting started
 
-Use Tako 0.2.6 or later. Replace `build-mac` with a working SSH host alias.
+Use Tako 0.2.7 or later. Replace `build-mac` with a working SSH host alias.
 The macOS launcher forwards commands to its sibling takoctl. With no arguments
 it still opens the app. Existing takoctl scripts and +actions continue to work.
 
@@ -76,7 +117,7 @@ tako remote run build-mac review --cwd /Users/me/project -- codex
 tako remote close build-mac review
 ```
 
-The app builds against the published Rust and Swift clients from TakoCore 0.2.0.
+The app builds against the published Rust and Swift clients from TakoCore 0.2.2.
 The builder verifies its three host archives against `packaging/remote-tools.json`
 and includes a local server helper. No sibling checkout is required.
 For a short command use `remote run` or its
@@ -102,28 +143,43 @@ the broker if it is down. Stopping it disconnects clients but leaves shells
 alive. A snapshot is plain text, limited to 174762 UTF-8 bytes.
 
 Open the **+** menu at the top of the session sidebar.
-Choose **Add Remote Server** to list sessions, or **New Remote Session**
-to start a shell. Enter an SSH alias, `user@host:2222` or `user@[::1]:2222`.
-**New Session** and ⌘T still create local terminals. Local rows keep their
-existing layout. Only remote servers get a separate section.
+Choose **Add Remote Server** and enter an SSH alias, `user@host:2222` or `user@[::1]:2222`.
+To start a shell, hover over the connected server and click **+** on its row.
+**New Session** and ⌘T create local terminals with the selected backend. Local rows keep their
+existing layout. Each server appears below the workspaces in the same list.
+Use the server menu to move it up or down. Search matches host names,
+session names and directories. A tab opened here stays under its server
+even when disconnected. Mixed splits remain visible in the workspace.
 
 Tako checks the host with `tako server probe HOST`. When both host tools
 are absent, the dialog offers the matching package. Cancel leaves the host
 unchanged. A partial installation or an SSH failure does not trigger an install.
 The remote session list appears only after the server answers a TRP handshake
 and reports an available runtime. Use **Manage Servers** to disconnect or
-forget an address. Neither action kills remote processes. A saved address
-requires an explicit connection after relaunch.
+forget an address. Disconnect detaches every client for that host, including
+minimized panes. The panes stay in their original layout with input disabled.
+The remote shells keep running. The disconnected state survives relaunch.
+Choose **Connect** to resume the same sessions after an identity check.
+
+**Forget Server…** offers two paths. **Forget Only** removes the address
+and its panes from this Mac. The server keeps the sessions and layout.
+**End Sessions…** lists the current account's Tako sessions and asks for
+confirmation with the host and count. This includes sessions open on
+other devices. Unsaved work can be lost. The broker must support TRP
+`session.closeAll`. If the operation fails, the address stays saved.
+Refresh the list before retrying because some sessions may have ended.
 
 The SSH Manager plugin still offers an ordinary SSH terminal through
 **Connect**. Its **Sessions** action uses the same server checks as the
 native menu. After each refresh the sidebar waits three
 seconds before querying again, or fifteen seconds after a failure. Use the
-refresh button to check immediately. Plus creates a new login
-shell. Clicking a session requests an exclusive attach. The sidebar uses
+server menu to refresh immediately. Plus starts the account's default shell.
+Click a row to attach or return to the open tab. If another client holds the
+session, detach there first. The pencil changes the label on this Mac only.
+Connected rows show the local opening time. Other rows show creation time.
+The sidebar uses
 non-interactive SSH and requires an already trusted host and working keys.
-Hiding the host cancels refresh and leaves sessions running. Host selections
-last until app exit. Saved addresses persist without credentials.
+Disconnect also stops list refreshes. Saved addresses persist without credentials.
 The sidebar and tabs opened from it ask OpenSSH to
 reuse a connection to the same destination. Each channel owns its own TRP
 stream namespace. Use `tako --share-ssh remote list HOST` to opt in from
@@ -134,7 +190,7 @@ The command `tako connect HOST` lists sessions and adding NAME attaches.
 ## TRP 1
 
 Read the [wire specification](https://takocore.com/trp/) and the
-[SDK guide](https://github.com/alex09x/tako-core/tree/v0.2.0/remote).
+[SDK guide](https://github.com/alex09x/tako-core/tree/v0.2.2/remote).
 
 SSH runs a fixed command, `exec "$HOME/.local/bin/tako" server connect`.
 Every frame begins with ASCII TR1, one byte of kind, a big-endian u32 stream

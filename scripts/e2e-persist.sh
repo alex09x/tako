@@ -45,7 +45,7 @@ if [ -n "${TAKO_PREBUILT_DIR:-}" ]; then
 else
     TAKO_BUNDLE_ID="com.tako-core.terminal.e2e-persist-build-$$" python3 scripts/build-macapp.py
 fi
-export PERSIST_ZMX="$APP/Contents/Helpers/zmx" PERSIST_FORGET="scripts/e2e/forget-saved-state.py"
+export PERSIST_ZMX="$APP/Contents/Helpers/tako-session" PERSIST_FORGET="scripts/e2e/forget-saved-state.py"
 APPEXE="$APP/Contents/MacOS/Tako"
 # persist-legacy-upgrade starts a session with the runtime older releases
 # shipped: the released fixture, checked against its pinned hash.
@@ -80,7 +80,12 @@ run_one() {
     else
         APP="$APP" TAKO_BUNDLE_ID="$bundle" TAKO_SESSIONS_HOME="$sessions" scripts/e2e-macapp.sh "$scenario" 2>&1 \
             | tee "$evidence/runner.log"
-        status=${PIPESTATUS[0]}
+        local results=("${PIPESTATUS[@]}")
+        status=${results[0]}
+        if [ "$status" -eq 0 ] && [ "${results[1]}" -ne 0 ]; then status=${results[1]}; fi
+        if [ "$status" -eq 0 ] && [ "$scenario" = persist-live ] && [ -S "$sessions/broker/broker.sock" ]; then
+            TAKO_SERVER_DIR="$sessions/broker" "$APP/Contents/MacOS/takoctl" server stop || status=1
+        fi
     fi
     persist_finish "$status" "$sessions" "$support" "$bundle" "$APPEXE" "$evidence"
 }

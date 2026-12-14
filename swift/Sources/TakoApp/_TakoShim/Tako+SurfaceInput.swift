@@ -23,12 +23,25 @@ extension Tako.SurfaceView {
                                      allowsPersistence: Bool = true, program: [String]? = nil,
                                      programEnvironment: [String: String] = [:]) {
             runProgram = program
-            let persistent = persistenceEnabled && allowsPersistence && program == nil
-            // A restored tab shows what it showed before, and only then does
-            // its new shell start, so nothing the shell prints is overwritten.
-            // With session-persistence the session decides: a live one paints
-            // its own screen and the snapshot is shown only if it is gone.
-            if !persistent, let snapshot {
+            let isolated = LocalPaneLaunch.isolatedTest
+            let client = isolated ? nil : CommandLineTool.bundled
+            // Old standalone PTYs cannot move into a broker. Reattach only an
+            // existing record, or create the historical fixture in isolation.
+            var priorSession = hadPersistentSession
+            if restored && localSessionName == nil && remoteSession == nil && !priorSession && !isolated {
+                switch SessionPlaces.records.read(id) {
+                case .record, .unreadable: priorSession = true
+                case .none: break
+                }
+            }
+            let legacy = program == nil && remoteSession == nil && localSessionName == nil &&
+                ((restored && priorSession) || (isolated && persistenceEnabled && allowsPersistence))
+            if !isolated && !legacy && remoteSession == nil && !LocalPaneLaunch.available {
+                sessionNotice("Tako Server is unavailable. Install a complete copy of Tako to start this terminal.")
+                return
+            }
+            if !legacy, let snapshot, isolated || LocalPaneLaunch.needsSavedScreen(
+                localName: localSessionName, remote: remoteSession != nil) {
                 showSnapshot(snapshot)
             }
 
@@ -78,7 +91,21 @@ extension Tako.SurfaceView {
                 view.requestTitlePublication()
             }
 
-            if let program {
+            if let remoteSession {
+                RemoteSessions.shared.restore(remoteSession, in: self)
+                return
+            }
+            if legacy {
+                launchPersistentSession(workingDir: workingDir, snapshot: snapshot, restored: restored,
+                                        hadPersistentSession: priorSession)
+                return
+            }
+            let standaloneRestore = restored && localSessionName == nil && program == nil
+            if program == nil, let cli = client {
+                let plan = LocalPaneLaunch(id: id, saved: localSessionName, cli: cli, config: owningApp?.config)
+                localSessionName = plan.name
+                startProcess(workingDir: workingDir, program: plan.argv, environment: programEnvironment)
+            } else if let program {
                 // The pane outlives its program: what it printed, and how it
                 // ended, stay to be read.
                 onExit = { (view: Tako.SurfaceView) in
@@ -100,15 +127,13 @@ extension Tako.SurfaceView {
                         }
                     }
                 }
-                startProcess(workingDir: workingDir, program: program, environment: programEnvironment)
-            } else if persistent {
-                launchPersistentSession(workingDir: workingDir, snapshot: snapshot, restored: restored,
-                                        hadPersistentSession: hadPersistentSession)
-            } else {
+                let argv = client.map { LocalPaneLaunch.command(program, cli: $0, id: id) } ?? program
+                startProcess(workingDir: workingDir, program: argv, environment: programEnvironment)
+            } else if isolated {
                 startProcess(workingDir: workingDir)
             }
 
-            if (restored || snapshot != nil) && !persistent {
+            if standaloneRestore || ((restored || snapshot != nil) && isolated) {
                 DispatchQueue.main.async { [weak self] in
                     self?.checkAndApplyResumeOnRestore(restoredDir: workingDir)
                 }

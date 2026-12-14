@@ -49,12 +49,6 @@ extension RemoteSessions {
         defaults?.set(saved.map(\.destination), forKey: Self.savedKey)
     }
 
-    func forget(_ host: Host) {
-        hide(host)
-        saved.removeAll { $0 == host }
-        defaults?.set(saved.map(\.destination), forKey: Self.savedKey)
-    }
-
     func addMenuItems(to menu: NSMenu, in window: NSWindow?) {
         menu.addItem(.separator())
         let add = SidebarMenuAction("Add Remote Server…", binding: "") { [weak self, weak window] in
@@ -63,24 +57,7 @@ extension RemoteSessions {
         add.identifier = .init("AddRemoteServer")
         menu.addItem(add)
         let targets = saved + groups.map(\.host).filter { !saved.contains($0) }
-        if targets.isEmpty {
-            menu.addItem(SidebarMenuAction("New Remote Session…", binding: "") { [weak self, weak window] in
-                self?.prompt(in: window, newShell: true)
-            })
-            return
-        }
-        let submenu = NSMenu()
-        submenu.autoenablesItems = false
-        for host in targets {
-            let item = SidebarMenuAction(host.id, binding: "") { [weak self, weak window] in
-                self?.start(host, in: window, newShell: true)
-            }
-            item.isEnabled = !pending.contains(host)
-            submenu.addItem(item)
-        }
-        let new = NSMenuItem(title: "New Remote Session", action: nil, keyEquivalent: "")
-        new.submenu = submenu
-        menu.addItem(new)
+        guard !targets.isEmpty else { return }
         let manage = NSMenuItem(title: "Manage Servers", action: nil, keyEquivalent: "")
         let options = NSMenu()
         options.autoenablesItems = false
@@ -92,20 +69,22 @@ extension RemoteSessions {
             actions.addItem(SidebarMenuAction(active ? "Disconnect" : "Connect", binding: "") { [weak self, weak window] in
                 if active { self?.hide(host) } else { self?.start(host, in: window) }
             })
-            actions.addItem(SidebarMenuAction("Forget Server", binding: "") { [weak self] in self?.forget(host) })
+            actions.addItem(SidebarMenuAction("Forget Server…", binding: "") { [weak self, weak window] in
+                self?.promptForget(host, in: window)
+            })
             server.submenu = actions
-            server.isEnabled = !pending.contains(host)
+            server.isEnabled = !pending.contains(host) && !creating.contains(host) && !forgetting.contains(host)
             options.addItem(server)
         }
         manage.submenu = options
         menu.addItem(manage)
     }
 
-    func prompt(in window: NSWindow?, newShell: Bool = false) {
+    func prompt(in window: NSWindow?) {
         guard let window else { return }
         Task { @MainActor in
             guard let input = await TerminalDialogView.askText(
-                in: window, title: newShell ? "New Remote Session" : "Add Remote Server",
+                in: window, title: "Add Remote Server",
                 label: "SSH host or alias", value: "", hint: "build-mac or user@host:2222 · Uses SSH keys",
                 confirm: "Connect", theme: nil) else { return }
             guard let host = Host.parse(input) else {
@@ -113,17 +92,18 @@ extension RemoteSessions {
                     message: "Enter an SSH alias or user@host with an optional port from 1 to 65535.", theme: nil)
                 return
             }
-            _ = await connect(host, in: window, newShell: newShell)
+            _ = await connect(host, in: window)
         }
     }
 
-    func start(_ host: Host, in window: NSWindow?, newShell: Bool = false) {
+    func start(_ host: Host, in window: NSWindow?) {
         guard let window else { return }
-        Task { @MainActor in _ = await connect(host, in: window, newShell: newShell) }
+        Task { @MainActor in _ = await connect(host, in: window) }
     }
 
-    func connect(_ host: Host, in window: NSWindow, newShell: Bool) async -> Bool {
-        guard pending.insert(host).inserted else { return false }
+    func connect(_ host: Host, in window: NSWindow) async -> Bool {
+        guard !forgetting.contains(host), pending.insert(host).inserted else { return false }
+        let generation = epoch(host)
         defer { pending.remove(host) }
         do {
             let ready = try await prepare(host) { target, version in
@@ -134,11 +114,9 @@ extension RemoteSessions {
                     choices: [.init(title: "Cancel", kind: .normal), .init(title: "Install", kind: .primary)],
                     selected: 0, cancelIndex: 0, theme: nil) == 1
             }
-            guard ready, window.isVisible else { return false }
-            remember(host)
-            observe(host)
-            if newShell { open(host, row: nil, in: window) }
-            return true
+            guard ready, window.isVisible, epoch(host) == generation else { return false }
+            await beginConnection(host)
+            return epoch(host) == generation
         } catch {
             if window.isVisible {
                 await TerminalDialogView.alert(in: window, title: "Cannot connect to \(host.id)",
@@ -146,6 +124,25 @@ extension RemoteSessions {
             }
             return false
         }
+    }
+
+    /// Only an explicit connection may open server windows. A periodic
+    /// refresh must never reopen a pane the user has just detached.
+    func beginConnection(_ host: Host) async {
+        remember(host)
+        observe(host)
+        let hasPanes = bindings.values.contains { link in
+            guard let pane = link.pane, pane.remoteSession?.host == host,
+                  let window = pane.window ?? BaseTerminalController.owningController(for: pane)?.window else {
+                return false
+            }
+            return !Tako.CustomTabGroup.isClosed(window)
+        }
+        guard !hasPanes else { return }
+        // A fresh or older broker can legitimately have no layout.
+        do { try await loadServerLayout(host) }
+        catch SharedLayoutSync.Failure.openTabs { return }
+        catch { NSLog("Tako: server layout unavailable, keeping session list") }
     }
 
     func prepare(_ host: Host, confirm: (String, String) async -> Bool) async throws -> Bool {
@@ -170,16 +167,25 @@ extension RemoteSessions {
         let error: Failure?
     }
 
-    private func run<T: Decodable>(_ host: Host, _ args: [String], as: T.Type, timeout: Int = 20) async throws -> T {
+    func run<T: Decodable>(_ host: Host, _ args: [String], as: T.Type, timeout: Int = 20,
+                           afterHost: [String] = [], input: Data? = nil) async throws -> T {
         guard let cli = tool() else { throw PanelSnapshot.Failure(message: "Missing bundled takoctl.") }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: cli)
-        process.arguments = ["--share-ssh", "--json"] + args + [host.address]
+        process.arguments = ["--share-ssh", "--json"] + args + [host.address] + afterHost
         var env = ProcessInfo.processInfo.environment
         env["TAKO_REMOTE_PORT"] = host.port.isEmpty ? nil : host.port
         env["TAKO_REMOTE_BATCH"] = "1"
         process.environment = env
-        process.standardInput = FileHandle.nullDevice
+        var handle: FileHandle?
+        defer { try? handle?.close() }
+        if let input {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try input.write(to: url, options: .withoutOverwriting)
+            defer { try? FileManager.default.removeItem(at: url) }
+            handle = try FileHandle(forReadingFrom: url)
+        }
+        process.standardInput = handle ?? FileHandle.nullDevice
         let response = try await PanelLaunch.collect(process, timeout: timeout)
         let decoded = try? JSONDecoder().decode(Envelope<T>.self, from: Data(response.stdout.utf8))
         guard response.status == 0, let value = decoded?.result else {

@@ -5,7 +5,7 @@
 # Author: https://prod.codes/about/
 # Project: https://github.com/alex09x/tako
 # SPDX-License-Identifier: MIT
-"""One build of Tako.app (with takoctl and zmx) and of the e2e runner, used by
+"""One build of Tako.app (with takoctl and tako-session) and of the e2e runner, used by
 the app, e2e and persistence stages instead of a build each.
 
     python3 scripts/prebuilt.py pack --app APP --out DIR [--runner target/tako-e2e]
@@ -148,7 +148,7 @@ def require_source_stamp(app: str, head: str, what: str) -> None:
 
 def build_facts(app: str, environ=os.environ) -> dict:
     return {"target": "arm64-apple-macos14.0", "mode": "release" if environ.get("RELEASE") == "1" else "debug",
-            "cargo_features": "ssh", "with_zmx": os.path.isfile(os.path.join(app, "Contents/Helpers/zmx")),
+            "cargo_features": "ssh", "with_zmx": os.path.isfile(os.path.join(app, "Contents/Helpers/tako-session")),
             "codesign": environ.get("TAKO_CODESIGN_IDENTITY", ""), "bundle_id": bundle_id(app)}
 
 

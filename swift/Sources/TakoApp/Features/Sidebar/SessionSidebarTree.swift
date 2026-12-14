@@ -37,7 +37,9 @@ extension SessionSidebarStore {
         includeSplitPanes: Bool = true,
         filterText explicitFilterText: String? = nil,
         filterNeedsAttention explicitFilterNeedsAttention: Bool? = nil,
-        ignoringWorkspaceCollapse: Bool = false
+        ignoringWorkspaceCollapse: Bool = false,
+        excludingRemoteTabs: Set<String> = [],
+        remoteTree: RemoteSidebarTree? = nil
     ) -> [SessionSidebarWorkspaceGroup] {
         bindSurfaces(for: window)
 
@@ -85,6 +87,7 @@ extension SessionSidebarStore {
         var windowsByWorkspace: [UUID: [(index: Int, window: NSWindow)]] = [:]
         for (idx, win) in windows.enumerated() {
             let tabId = win.stableTabIdentifier
+            guard !excludingRemoteTabs.contains(tabId) else { continue }
             let ws = workspaceStore.workspace(forTab: tabId) ?? activeWs
             windowsByWorkspace[ws.id, default: []].append((idx, win))
         }
@@ -131,18 +134,20 @@ extension SessionSidebarStore {
                 let win = entry.window
                 let tabId = win.stableTabIdentifier
                 guard let rawTabItem = baseTabById[tabId] else { continue }
+                let host = remoteTree?.hosts[tabId]
 
                 let winSurfaces = surfaces(in: win)
                 let paneCount = max(1, winSurfaces.count)
-                totalPanesInWs += paneCount
-                unreadInWs += rawTabItem.unreadCount
-                if rawTabItem.needsAttention || rawTabItem.status == .error || rawTabItem.status == .needsApproval || rawTabItem.status == .waitingForInput {
-                    attentionInWs += 1
+                if host == nil {
+                    totalPanesInWs += paneCount
+                    unreadInWs += rawTabItem.unreadCount
+                    if rawTabItem.needsAttention || rawTabItem.status == .error || rawTabItem.status == .needsApproval || rawTabItem.status == .waitingForInput {
+                        attentionInWs += 1
+                    }
+                    if rawTabItem.status.priority > dominantStatus.priority {
+                        dominantStatus = rawTabItem.status
+                    }
                 }
-                if rawTabItem.status.priority > dominantStatus.priority {
-                    dominantStatus = rawTabItem.status
-                }
-
                 let hasSplitChildren = includeSplitPanes && winSurfaces.count > 1
                 let subagentKids = subagentChildrenByTabId[tabId] ?? []
                 // Folded subagents are not listed, yet the tab still has them:
@@ -201,7 +206,8 @@ extension SessionSidebarStore {
                     let isTabSelected = (win === selectedWindow)
 
                     for (paneIdx, paneSurface) in winSurfaces.enumerated() {
-                        let paneTitle = paneSurface.sidebarTitle(index: paneIdx)
+                        let paneTitle = remoteTree?.childTitle(paneSurface, index: paneIdx, host: host)
+                            ?? paneSurface.sidebarTitle(index: paneIdx)
                         let pStatus = paneSurface.crab.paneStatus
                         let pUnread = AttentionManager.shared.isMuted(surfaceId: paneSurface.id)
                             ? 0
@@ -213,7 +219,7 @@ extension SessionSidebarStore {
                             pStatus == .waitingForInput ||
                             (paneSurface.crab.unread && pStatus != .working && pStatus != .running && pStatus != .idle)
                         )
-                        let subLabel = SubagentHierarchyStore.shared.label(for: paneSurface.id) ?? "pane \(paneIdx + 1)"
+                        let subLabel = SubagentHierarchyStore.shared.label(for: paneSurface.id)
 
                         let childPwd: String? = (paneSurface.pwd == rawTabItem.workingDirectory) ? nil : paneSurface.pwd
 
@@ -272,6 +278,11 @@ extension SessionSidebarStore {
                     }
                 }
 
+                if let host {
+                    remoteTree?.append(host, parent: tabItem, children: childNodes)
+                    continue
+                }
+
                 // Filter check for tab and its child panes
                 let filteredChildren = childNodes.filter { child in
                     if effectiveNeedsAttention && !child.needsAttention { return false }
@@ -297,6 +308,10 @@ extension SessionSidebarStore {
                 continue
             }
 
+            let localCount = remoteTree == nil ? orderedEntries.count : orderedEntries.filter {
+                remoteTree?.hosts[$0.window.stableTabIdentifier] == nil
+            }.count
+            if localCount == 0 && !orderedEntries.isEmpty && candidateWorkspaces.count == 1 { continue }
             groups.append(
                 SessionSidebarWorkspaceGroup(
                     id: ws.id,
@@ -305,7 +320,7 @@ extension SessionSidebarStore {
                     icon: ws.icon,
                     isActive: ws.id == workspaceStore.activeWorkspaceId,
                     isCollapsed: wsCollapsed,
-                    sessionCount: orderedEntries.count,
+                    sessionCount: localCount,
                     paneCount: totalPanesInWs,
                     attentionCount: attentionInWs,
                     unreadCount: unreadInWs,

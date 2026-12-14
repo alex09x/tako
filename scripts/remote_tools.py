@@ -9,6 +9,7 @@
 import hashlib
 import json
 import os
+import plistlib
 from pathlib import Path
 import subprocess
 import tarfile
@@ -59,6 +60,26 @@ def unpack(path, version, platform, asset):
     return tools
 
 
+def menu_app(app, target, run, version, number):
+    contents = Path(app) / "Contents/Library/LoginItems/Tako Server.app/Contents"
+    exe = contents / "MacOS/Tako Server"
+    exe.parent.mkdir(parents=True, exist_ok=True)
+    bundle_id = os.environ.get("TAKO_BUNDLE_ID", "com.tako-core.terminal")
+    resources = contents / "Resources"
+    resources.mkdir(exist_ok=True)
+    (resources / "AppIcon.icns").write_bytes((Path(app) / "Contents/Resources/AppIcon.icns").read_bytes())
+    info = {"CFBundleName": "Tako Server", "CFBundleExecutable": exe.name,
+            "CFBundleIconFile": "AppIcon.icns",
+            "CFBundleIdentifier": bundle_id + ".server-menu", "CFBundlePackageType": "APPL",
+            "CFBundleVersion": number, "CFBundleShortVersionString": version,
+            "LSMinimumSystemVersion": "14.0", "LSUIElement": True}
+    (contents / "Info.plist").write_bytes(plistlib.dumps(info))
+    shared = "swift/Sources/TakoApp/Features/Sessions"
+    run(["swiftc", *target, "-O", "swift/ServerMenu/main.swift", f"{shared}/SessionShell.swift",
+         f"{shared}/SessionDisplay.swift", "-o", str(exe)],
+        "build Tako Server menu bar app")
+
+
 def bundle(app, version):
     pin = json.loads(PIN.read_text())
     if pin["version"] != version:
@@ -75,5 +96,8 @@ def bundle(app, version):
         if platform == "macos-arm64":
             server = contents / "Helpers" / "tako-server"
             server.parent.mkdir(exist_ok=True)
-            server.write_bytes(tools["tako"])
+            preview = os.environ.get("TAKO_PREVIEW_SERVER")
+            if preview and os.environ.get("TAKO_CODESIGN_IDENTITY") != "-":
+                raise ValueError("Development server requires an ad-hoc preview build")
+            server.write_bytes(Path(preview).read_bytes() if preview else tools["tako"])
             server.chmod(0o755)

@@ -75,6 +75,8 @@ struct SessionSidebarItem: Identifiable, Equatable, Sendable {
     /// the session's own.
     var paneDirectoryToShow: String? {
         guard let pwd = workingDirectory, !pwd.isEmpty else { return nil }
+        if title == pwd || title == Tako.formatCompactDirectory(pwd) ||
+            title == (pwd as NSString).lastPathComponent { return nil }
         if let parent = parentWorkingDirectory,
            (parent as NSString).standardizingPath == (pwd as NSString).standardizingPath {
             return nil

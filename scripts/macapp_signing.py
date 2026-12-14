@@ -62,7 +62,7 @@ def verify_bundled_runtime(app):
     the manifest was written for (signed or not yet re-signed), not one
     swapped in afterwards. Returns the manifest."""
     manifest = Path(app) / "Contents/Resources/session-runtime.json"
-    helper = Path(app) / "Contents/Helpers/zmx"
+    helper = Path(app) / "Contents/Helpers/tako-session"
     if helper.is_symlink() or manifest.is_symlink():
         raise ValueError("linked runtime executable or manifest is not allowed")
     if not manifest.is_file() or not helper.is_file():
@@ -106,7 +106,7 @@ def sign_bundle(app, identity, runner=subprocess.run):
         raise ValueError("a bundle directory and signing identity are required")
     client = app / "Contents/MacOS/takoctl"
     main = app / "Contents/MacOS/Tako"
-    helper = app / "Contents/Helpers/zmx"
+    helper = app / "Contents/Helpers/tako-session"
     manifest = app / "Contents/Resources/session-runtime.json"
     root = app.resolve()
     for path in (client, main, helper, manifest):
@@ -122,7 +122,7 @@ def sign_bundle(app, identity, runner=subprocess.run):
     runtime = None
     if manifest.exists():
         runtime = json.loads(manifest.read_text())
-        if runtime.get("path") != "Contents/Helpers/zmx" or not helper.is_file():
+        if runtime.get("path") != "Contents/Helpers/tako-session" or not helper.is_file():
             raise ValueError("unexpected session-runtime executable path")
 
     command = ["codesign", "--force", "--sign", identity]
@@ -154,6 +154,11 @@ def sign_bundle(app, identity, runner=subprocess.run):
         raise ValueError("linked server helper is not allowed")
     if broker.is_file():
         execute(command + [broker])
+    login = app / "Contents/Library/LoginItems/Tako Server.app"
+    if login.is_symlink() or not login.resolve().is_relative_to(root):
+        raise ValueError("linked login helper is not allowed")
+    if login.is_dir():
+        execute(command + [login])
     execute(command + [client])
     execute(command + ["--entitlements", ENTITLEMENTS, app])
     execute(["codesign", "--verify", "--deep", "--strict", app])

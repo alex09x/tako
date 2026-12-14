@@ -658,11 +658,15 @@ let scenarios: [Scenario] = [
         try runAgentConversationRecoveryScenario(d)
     }),
     ("persist-live", "with session-persistence a relaunch reattaches to the same shell", { d in
-        // Needs an app built with its session runtime (TAKO_WITH_ZMX=1).
         d.quit()
-        let config = "session-persistence = true\n"
+        guard let home = d.launchEnvironment()["TAKO_SESSIONS_HOME"], home.hasPrefix("/tmp/tkp.") else {
+            throw Failure("persist-live needs its own server directory")
+        }
+        let server = home + "/broker"
+        d.environment["TAKO_SERVER_DIR"] = server
+        let config = "session-persistence = true\nwindow-save-state = always\n"
         try d.launch(config: config)
-        try d.run("sh -c 'echo $PPID' > \(d.path("pid1")); env | grep -c ZMX_SESSION > \(d.path("zs"))")
+        try d.run("sh -c 'echo $PPID' > \(d.path("pid1")); env | grep -c '^TAKO_REMOTE_SESSION=pane-' > \(d.path("zs"))")
         let first = try d.file("pid1")
         guard try d.file("zs").trimmingCharacters(in: .whitespacesAndNewlines) == "1" else {
             throw Failure("the shell is not inside a session")
@@ -4169,7 +4173,7 @@ struct TakoE2E {
     let previouslyFront = NSWorkspace.shared.frontmostApplication
     var failed = 0
     if !wanted.isDisjoint(with: isolatedPersistence) {
-        let helper = URL(fileURLWithPath: appPath).appendingPathComponent("Contents/Helpers/zmx").path
+        let helper = URL(fileURLWithPath: appPath).appendingPathComponent("Contents/Helpers/tako-session").path
         guard FileManager.default.isExecutableFile(atPath: helper),
               ProcessInfo.processInfo.environment["TAKO_SESSIONS_HOME"] != nil else {
             print("FAIL: persistence scenarios need scripts/e2e-persist.sh (an app with its session runtime and an isolated session home)")

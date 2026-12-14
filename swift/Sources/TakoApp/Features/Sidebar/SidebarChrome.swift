@@ -79,7 +79,7 @@ extension SessionSidebarStore {
 extension DesktopPreferences {
     /// Everything that changes how the sidebar's rows are drawn, as one
     /// value: the list is built anew when it changes.
-    var sidebarLook: String { "\(sidebarStyle)-\(sidebarGrouping)-\(sidebarTextSize)-\(sidebarSecondaryText)" }
+    var sidebarLook: String { "\(sidebarStyle)-\(sidebarGrouping)-\(sidebarTextSize)-\(sidebarSecondaryText)-\(serverIcon)" }
 }
 
 private struct SidebarStyleKey: EnvironmentKey {

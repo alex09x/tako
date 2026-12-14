@@ -34,6 +34,21 @@ private struct Fixture {
 
 @Suite
 struct SessionRuntimeTests {
+    @Test func upgradeUsesTheNewExecutableNameAndLeavesExistingSessionsAlone() throws {
+        let f = Fixture()
+        defer { f.tearDown() }
+        let (manifest, source) = try f.helper("same executable")
+        let id = try f.registry.install(manifest: manifest, from: source)
+        let current = try f.registry.executable(for: id)
+        #expect(current.lastPathComponent == "tako-session")
+        let old = current.deletingLastPathComponent().appendingPathComponent("zmx")
+        try FileManager.default.moveItem(at: current, to: old)
+        #expect(try f.registry.executable(for: id) == old)
+        try f.registry.install(manifest: manifest, from: source)
+        #expect(try f.registry.executable(for: id) == current)
+        #expect(FileManager.default.fileExists(atPath: old.path))
+    }
+
     @Test func concurrentInstallsKeepOneCompleteRuntime() throws {
         let f = Fixture()
         defer { f.tearDown() }
@@ -65,7 +80,7 @@ struct SessionRuntimeTests {
         let resources = contents.appendingPathComponent("Resources")
         try FileManager.default.createDirectory(at: helpers, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
-        let bundledHelper = helpers.appendingPathComponent("zmx")
+        let bundledHelper = helpers.appendingPathComponent("tako-session")
         try FileManager.default.copyItem(at: helper, to: bundledHelper)
         let manifestURL = resources.appendingPathComponent("session-runtime.json")
         try JSONEncoder().encode(manifest).write(to: manifestURL)
@@ -214,7 +229,7 @@ struct SessionRuntimeTests {
         defer { f.tearDown() }
         let (manifest, helper) = try f.helper("runtime v1")
         let id = try f.registry.install(manifest: manifest, from: helper)
-        let exe = f.registry.runtimes.appendingPathComponent(id).appendingPathComponent("zmx")
+        let exe = f.registry.runtimes.appendingPathComponent(id).appendingPathComponent("tako-session")
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: exe.path)
 
         #expect(throws: SessionRuntimeRegistry.Failure.tampered(id)) { try f.registry.executable(for: id) }

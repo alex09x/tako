@@ -46,10 +46,10 @@ extension SessionSidebarItem {
         return state
     }
 
-    /// Compact pane tag text for Level 2 rows (§5.6: `"1"`, `"2"`, `"3"` without `"pane"` or `"#"` prefix).
+    /// Only an explicit, descriptive label earns a badge.
     var compactPaneTag: String? {
         guard let raw = label?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
-            return isChild ? "\(index + 1)" : nil
+            return nil
         }
         var cleaned = raw
         if cleaned.lowercased().hasPrefix("pane ") {
@@ -58,7 +58,8 @@ extension SessionSidebarItem {
         if cleaned.hasPrefix("#") {
             cleaned = String(cleaned.dropFirst()).trimmingCharacters(in: .whitespaces)
         }
-        return cleaned.isEmpty ? raw : cleaned
+        guard !cleaned.isEmpty, !cleaned.allSatisfy(\.isNumber), cleaned != title else { return nil }
+        return cleaned
     }
 
     /// A live program's second line (Sessions UI 5a): the program and where

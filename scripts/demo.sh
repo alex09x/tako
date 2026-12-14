@@ -107,7 +107,7 @@ if [ $RUN_LOCAL -eq 1 ]; then
     export TAKO_SESSIONS_HOME="$SESSIONS_HOME"
 
     cleanup_local() {
-        local zmx="$TAKO_APP_DIR/Tako.app/Contents/Helpers/zmx"
+        local zmx="$TAKO_APP_DIR/Tako.app/Contents/Helpers/tako-session"
         if [ -x "$zmx" ] && [ -d "$SESSIONS_HOME/.tako-sessions" ]; then
             for dir in "$SESSIONS_HOME"/.tako-sessions/*/; do
                 [ -d "$dir" ] || continue
@@ -132,7 +132,7 @@ else
 
     REMOTE_SCRIPT="SESSIONS=\$(mktemp -d /tmp/tkp.XXXXXX); \
 remote_cleanup() { \
-    local zmx=target/macapp-showcase/Tako.app/Contents/Helpers/zmx; \
+    local zmx=target/macapp-showcase/Tako.app/Contents/Helpers/tako-session; \
     if [ -x \"\$zmx\" ] && [ -d \"\$SESSIONS/.tako-sessions\" ]; then \
         for dir in \"\$SESSIONS\"/.tako-sessions/*/; do \
             [ -d \"\$dir\" ] || continue; \

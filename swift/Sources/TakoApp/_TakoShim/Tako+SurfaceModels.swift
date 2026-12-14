@@ -105,6 +105,8 @@ extension Tako {
         /// `takoctl run`. The pane is not put in a persistent session, and
         /// it stays open with the program's output after it exits.
         var program: [String]?
+        var localSessionName: String?
+        var remoteSession: RemotePaneIdentity?
         var pluginCard: PluginCard?
         /// False for terminals that are never restored (the quick terminal):
         /// their shell is not put in a session that would outlive Tako.

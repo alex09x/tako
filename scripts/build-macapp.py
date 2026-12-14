@@ -274,6 +274,7 @@ shutil.copy("LICENSE", os.path.join(res, "LICENSE"))
 shutil.copy(os.path.join(BUILD, "default.metallib"), os.path.join(res, "default.metallib"))
 # The brand mark, rendered by brand/make-icons.swift.
 shutil.copy("brand/out/TakoCore.icns", os.path.join(res, "AppIcon.icns"))
+remote_tools.menu_app(APP, BASE, run, VERSION, BUILD_NUMBER)
 shutil.copytree("swift/Resources/themes", os.path.join(res, "themes"))
 # Upstream bundles its default font rather than relying on what happens to
 # be installed. macOS registers everything under ATSApplicationFontsPath.
@@ -357,8 +358,8 @@ adhoc = identity == "-"
 
 # The session runtime (session-persistence): tako-session as tako-core
 # released it, checked against the hash pinned in packaging/session-runtime.json
-# (scripts/session_runtime.py). TAKO_WITH_ZMX=0 leaves it out. It sits at the
-# path the session protocol names, is signed on its own first, and the
+# (scripts/session_runtime.py). TAKO_WITH_ZMX=0 leaves it out. The runtime
+# is signed on its own first, and the
 # manifest records the hash of that signed file -- what Tako checks before it
 # runs one. The app's signature then seals it without re-signing it.
 if os.environ.get("TAKO_WITH_ZMX") != "0":
@@ -366,14 +367,14 @@ if os.environ.get("TAKO_WITH_ZMX") != "0":
                 "fetch the session runtime").stdout.strip().splitlines()[-1]
     helpers = os.path.join(APP, "Contents", "Helpers")
     os.makedirs(helpers, exist_ok=True)
-    helper = os.path.join(helpers, "zmx")
+    helper = os.path.join(helpers, "tako-session")
     shutil.copy2(built, helper)
     with open(os.path.join(os.path.dirname(built), "source.json")) as f:
         source = json.load(f)
     with open(helper, "rb") as f:
         digest = hashlib.sha256(f.read()).hexdigest()
     with open(os.path.join(APP, "Contents", "Resources", "session-runtime.json"), "w") as f:
-        json.dump({**source, "path": "Contents/Helpers/zmx", "sha256": digest}, f, indent=2, sort_keys=True)
+        json.dump({**source, "path": "Contents/Helpers/tako-session", "sha256": digest}, f, indent=2, sort_keys=True)
     # The runtime's own notices ship with it.
     licenses = os.path.join(APP, "Contents", "Resources", "Licenses")
     os.makedirs(licenses, exist_ok=True)

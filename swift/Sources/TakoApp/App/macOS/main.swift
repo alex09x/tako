@@ -10,10 +10,14 @@ import TakoKit
 
 // The Homebrew link points to the GUI executable. Forward subcommands before
 // AppKit starts, leaving Finder launches, +actions and GUI flags untouched.
-if let first = CommandLine.arguments.dropFirst().first,
-   !first.hasPrefix("+"),
-   (!first.hasPrefix("-") || ["--help", "-h", "--json", "--socket", "--bundle-id", "--target", "--ssh-port", "--share-ssh"].contains(first)),
-   let cli = CommandLineTool.bundled {
+private let routeToCLI: Bool = {
+    guard let first = CommandLine.arguments.dropFirst().first else {
+        return (CommandLine.arguments[0] as NSString).lastPathComponent == "tako"
+    }
+    let options = ["--help", "-h", "--json", "--socket", "--bundle-id", "--target", "--ssh-port", "--share-ssh"]
+    return !first.hasPrefix("+") && (!first.hasPrefix("-") || options.contains(first))
+}()
+if routeToCLI, let cli = CommandLineTool.bundled {
     var words = (["tako"] + Array(CommandLine.arguments.dropFirst())).map { strdup($0) }
     words.append(nil)
     words.withUnsafeMutableBufferPointer { _ = execv(cli, $0.baseAddress!) }

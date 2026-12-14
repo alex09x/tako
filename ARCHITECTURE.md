@@ -22,7 +22,7 @@ repository holds the apps and builds them against one exact tako-core release.
           grid/scrollback, input encoding, Kitty graphics, SSH)
 
  session runtime: tako-session from a tako-core release, bundled at
- Contents/Helpers/zmx (pinned in packaging/session-runtime.json)
+ Contents/Helpers/tako-session (pinned in packaging/session-runtime.json)
 ```
 
 ## The engine and its views (tako-core)
@@ -59,7 +59,7 @@ sync when changing the module or link order.
 Sessions that outlive the app run in the session runtime, tako-session as
 tako-core released it. `scripts/session_runtime.py` downloads it and checks it
 against the hashes in `packaging/session-runtime.json`; the app bundles it at
-the path the session protocol names, `Contents/Helpers/zmx`, and checks its
+`Contents/Helpers/tako-session`, and checks its
 signed hash before it runs one.
 
 ## iOS app (`swift/Sources/iOSApp`)

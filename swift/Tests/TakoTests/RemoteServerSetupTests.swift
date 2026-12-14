@@ -25,6 +25,9 @@ struct RemoteServerSetupTests {
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let store = RemoteSessions(defaults: defaults)
+        let emptyMenu = NSMenu()
+        store.addMenuItems(to: emptyMenu, in: nil)
+        #expect(emptyMenu.items.filter { !$0.isSeparatorItem }.map(\.title) == ["Add Remote Server…"])
         store.remember(host)
         store.remember(host)
         let restored = RemoteSessions(defaults: defaults)
@@ -33,10 +36,12 @@ struct RemoteServerSetupTests {
         let menu = NSMenu()
         restored.addMenuItems(to: menu, in: nil)
         #expect(menu.item(withTitle: "Add Remote Server…") != nil)
-        #expect(menu.item(withTitle: "New Remote Session")?.submenu?.items.first?.title == host.id)
+        #expect(!menu.items.contains { $0.title.hasPrefix("New Remote Session") })
+        #expect(menu.item(withTitle: "Manage Servers")?.submenu?.items.first?.title == host.id)
         #expect(menu.item(withTitle: "Local") == nil)
         restored.forget(host)
         #expect(RemoteSessions(defaults: defaults).saved.isEmpty)
+        #expect(RemoteSessions(defaults: defaults).paused.isEmpty)
     }
 
     @Test func requiresWorkingServerAndExplicitInstall() async throws {

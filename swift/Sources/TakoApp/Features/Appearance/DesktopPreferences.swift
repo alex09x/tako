@@ -30,6 +30,7 @@ struct DesktopPreferences: Equatable {
     let countsWaiting: Bool
     let countsErrors: Bool
     let countsDone: Bool
+    let serverIcon: SidebarServerIcon
     var sidebarStyle: SidebarStyle
     var sidebarGrouping: SidebarGrouping
     var sidebarTextSize: SidebarTextSize
@@ -41,6 +42,7 @@ struct DesktopPreferences: Equatable {
     init(value: (String) -> String?) {
         appearance = value("app-appearance").flatMap(Appearance.init(rawValue:)) ?? .system
         func trimmed(_ key: String) -> String? { value(key)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        serverIcon = trimmed("sidebar-server-icon").flatMap(SidebarServerIcon.init(rawValue:)) ?? .rack
         sidebarStyle = trimmed("sidebar-style").flatMap(SidebarStyle.init(rawValue:)) ?? .classic
         sidebarGrouping = trimmed("sidebar-group").flatMap(SidebarGrouping.init(rawValue:)) ?? .workspace
         sidebarTextSize = trimmed("sidebar-text-size").flatMap(SidebarTextSize.init(rawValue:)) ?? .standard

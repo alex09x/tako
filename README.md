@@ -8,7 +8,7 @@ A native macOS terminal with a permanent session sidebar and a canvas for tiled 
 [![Metal](https://img.shields.io/badge/Renderer-Metal-purple.svg)](https://developer.apple.com/metal/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**[Download Tako 0.2.6 for macOS](https://github.com/alex09x/tako/releases/download/v0.2.6/Tako-0.2.6.dmg)** · [Release notes](https://github.com/alex09x/tako/releases/tag/v0.2.6) · [Remote sessions](docs/remote-sessions.md) · [Plugin guide](docs/panel-plugins.md)
+**[Download Tako 0.2.7 for macOS](https://github.com/alex09x/tako/releases/download/v0.2.7/Tako-0.2.7.dmg)** · [Release notes](https://github.com/alex09x/tako/releases/tag/v0.2.7) · [Remote sessions](docs/remote-sessions.md) · [Plugin guide](docs/panel-plugins.md)
 
 ![Tako on macOS with two workspaces, a Git diff, floating tests, and inline pixel art](docs/media/tako-desktop-workspaces.webp)
 
@@ -28,12 +28,19 @@ Open the newly installed **Tako.app** from Applications (or your Homebrew `--app
 
 ## Remote sessions
 
+Open **+ → Add Remote Server…** in the sidebar. Choose a saved session or use
+**+** beside a connected host to start a shell. When you add a server again,
+Tako restores its saved tabs and splits. **Disconnect** keeps the panes on
+this Mac. **Forget Only** removes them and leaves the remote processes running.
+To end all Tako sessions for the account, choose **End Sessions…** and check
+the host and session count before confirming.
+
 The [Tako Remote guide](docs/remote-sessions.md) covers the unified `tako`
 command, Linux and Mac hosts, SSH transport, session persistence and benchmarks.
-Tako uses [TakoCore 0.2.0](https://github.com/alex09x/tako-core/releases/tag/v0.2.0).
+Tako uses [TakoCore 0.2.2](https://github.com/alex09x/tako-core/releases/tag/v0.2.2).
 The macOS app includes the server and matching host tools for Apple silicon
 and Linux (x86_64 and arm64). See the [TRP 1 specification](https://takocore.com/trp/)
-for the wire format and examples. Remote commands require Tako 0.2.6 or later.
+for the wire format and examples. Remote commands require Tako 0.2.7 or later.
 
 ## Plugins for macOS
 

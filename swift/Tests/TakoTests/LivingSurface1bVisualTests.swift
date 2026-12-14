@@ -200,7 +200,7 @@ struct LivingSurface1bVisualTests {
         let groups = sidebarStore.workspaceGroups(for: w1, workspaceStore: wsStore)
         #expect(groups.count == 3)
         let child1 = groups[0].items.first(where: { $0.isChild })
-        #expect(child1?.compactPaneTag == "1")
+        #expect(child1 != nil && child1?.compactPaneTag == nil)
 
         let sidebarHost = NSHostingView(
             rootView: SessionSidebarView(

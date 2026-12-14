@@ -75,6 +75,8 @@ extension AppDelegate {
             toggleSecureInput(self)
         }
         LayoutRecorder.finishLaunching(app: tako)
+        RemoteSessions.shared.finishLegacyForgets()
+        ServerLogin.launchIfRequested()
         NotificationCenter.default.addObserver(self, selector: #selector(workspacePersistenceFailed(_:)),
                                                name: .takoWorkspacePersistenceFailed, object: WorkspaceStore.shared)
         NotificationCenter.default.addObserver(self, selector: #selector(layoutPersistenceFailed(_:)),

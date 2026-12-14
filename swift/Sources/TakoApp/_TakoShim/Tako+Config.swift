@@ -111,6 +111,10 @@ extension Tako {
             } else {
                 self.theme = TerminalTheme.loadUserConfig(darkAppearance: TakoSystemAppearance.isDark)
             }
+            // Keep the terminal grid's last row out of the surrounding padding.
+            if TakoKit.configStorage(config)?.values["window-padding-color"] == nil {
+                self.theme.windowPaddingColor = .background
+            }
             if let storage = TakoKit.configStorage(config) {
                 self.leaderPreset = LeaderPreset.specialBinding(storage.keybindLines)
                 self.keybindOverrides = Self.parseKeybindOverrides(storage.keybindLines)
@@ -140,6 +144,10 @@ extension Tako {
                                                 darkAppearance: TakoSystemAppearance.isDark)
             } else {
                 self.theme = TerminalTheme.loadUserConfig(darkAppearance: TakoSystemAppearance.isDark)
+            }
+            // Keep the terminal grid's last row out of the surrounding padding.
+            if TakoKit.configStorage(config)?.values["window-padding-color"] == nil {
+                self.theme.windowPaddingColor = .background
             }
             if let storage = TakoKit.configStorage(config) {
                 self.leaderPreset = LeaderPreset.specialBinding(storage.keybindLines)

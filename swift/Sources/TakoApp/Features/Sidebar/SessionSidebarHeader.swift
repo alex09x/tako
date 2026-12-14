@@ -13,7 +13,7 @@ import SwiftUI
 
 /// The top of the sidebar as the frozen reference draws it (`.sb-hd`,
 /// `.sb-search`, `.sb-seg`): a 44 pt header with the window's traffic
-/// lights and three icons, an always-shown «Filter sessions… ⌘K» field and
+/// lights and action icons, an always-shown «Filter sessions… ⌘K» field and
 /// «All» beside the counters.
 /// Accessibility: `SessionSidebarHeader`, `SessionSidebarKeys`,
 /// `SessionSidebarSettings`, `SessionSidebarHeaderNewSession` (the + menu),
@@ -80,6 +80,9 @@ extension SessionSidebarView {
         }
         newWorkspace.identifier = .init("SessionSidebarNewWorkspace")
         menu.addItem(newWorkspace)
+        menu.addItem(SidebarMenuAction("Resume Local Session…", binding: "") {
+            if let window { LocalSessionServer.shared.resume(in: window) }
+        })
         RemoteSessions.shared.addMenuItems(to: menu, in: window)
         return menu
     }

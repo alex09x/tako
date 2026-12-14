@@ -31,6 +31,102 @@ struct SidebarStyleTests {
         #expect(TerminalSettingRegistry.setting(for: "sidebar-group") != nil)
     }
 
+    @Test func sectionColumnsMatchTheRowsInEveryStyle() {
+        for style in SidebarStyle.allCases {
+            let grid = SidebarSectionGrid(style)
+            let row = SidebarRowMetrics.of(style)
+            let chrome = SidebarChromeMetrics.of(style)
+            let title = grid.leading + grid.disclosure + grid.glyph + 2 * grid.gap
+            #expect(title == row.rowMarginHorizontal + chrome.rowLeading + row.secondLineIndent + row.gap)
+            #expect(grid.trailing == row.rowMarginHorizontal + chrome.rowTrailing)
+            for state: SidebarServerMark.State in [.connected, .offline, .busy, .failed] {
+                let size = NSHostingView(rootView: SidebarServerMark(state: state)).fittingSize
+                #expect(size.width == grid.glyph && size.height <= grid.height)
+            }
+        }
+    }
+
+    @Test func rackReflectsHostConnectionRatherThanTheShellCount() throws {
+        let store = RemoteSessions(tool: { nil })
+        let host = try #require(RemoteSessions.Host.parse("example"))
+        var snapshot = RemoteSessions.Group(host: host)
+        func state() -> SidebarServerMark.State {
+            RemoteSidebarGroup(store: store, group: snapshot, window: nil, keys: [], count: 0).connectionState
+        }
+        #expect(state() == .offline && state().slashed)
+        store.pending.insert(host)
+        #expect(state() == .busy && !state().slashed)
+        store.observe(host)
+        store.pending.remove(host)
+        snapshot.loading = true
+        #expect(state() == .busy)
+        snapshot.loading = false
+        #expect(state() == .connected && !state().slashed)
+        store.creating.insert(host)
+        #expect(state() == .connected)
+        store.creating.remove(host)
+        snapshot.failure = "timeout"
+        #expect(state() == .failed && state().slashed)
+        store.pending.insert(host)
+        #expect(state() == .busy)
+        store.pending.remove(host)
+        snapshot.failure = nil
+        #expect(state() == .connected)
+        store.hide(host)
+        #expect(state() == .offline)
+    }
+
+    @Test func sectionHeaderRendering() throws {
+        let remote = RemoteSessions(tool: { nil })
+        let host = try #require(RemoteSessions.Host.parse("alex09x@ram7"))
+        remote.observe(host)
+        let group = try #require(remote.groups.first)
+        let workspace = SessionSidebarWorkspaceGroup(id: UUID(), name: "Default", color: "teal", icon: nil,
+            isActive: true, isCollapsed: false, sessionCount: 3, paneCount: 4,
+            attentionCount: 0, unreadCount: 0, dominantStatus: .idle, items: [])
+        func row(_ title: String, child: Bool = false, expanded: Bool = false) -> some View {
+            let item = SessionSidebarItem(id: title, index: 0, isSelected: false, title: title,
+                isChild: child, hasChildren: expanded, paneCount: expanded ? 2 : 1)
+            return SessionSidebarRowView(item: item, index: 0, selectedIndex: -1, targetWindow: nil,
+                editingItemId: .constant(nil), editingDescriptionText: .constant(""), isPresented: .constant(true),
+                now: Date(timeIntervalSinceReferenceDate: 1), reduceMotion: true, style: .compact)
+        }
+        let view = VStack(spacing: 0) {
+            SessionSidebarWorkspaceHeaderView(group: workspace, onToggleCollapse: {}, onSelectWorkspace: {})
+            row("top ~/CLionProjects")
+            row("Codex")
+            row("~ +1", expanded: true)
+            row("~", child: true)
+            row("~", child: true)
+            RemoteSidebarGroup(store: remote, group: group, window: nil, keys: [], count: 1)
+            row("Discovery", expanded: true)
+            row("mc [alex09x@ram7]:~", child: true)
+            row("htop /home/alex09x", child: true)
+            if ProcessInfo.processInfo.environment["TAKO_SIDEBAR_PREVIEW"] != nil {
+                HStack(spacing: 20) {
+                    SidebarServerMark(state: .connected)
+                    SidebarServerMark(state: .busy)
+                    SidebarServerMark(state: .offline)
+                }.padding(.vertical, 10)
+            }
+        }.environment(\.sidebarStyle, .compact).environment(\.colorScheme, .dark)
+            .frame(width: 254).padding(.vertical, 8).background(Color(nsColor: Tako.LivingTokens.body))
+        let hostView = NSHostingView(rootView: view)
+        hostView.frame.size = hostView.fittingSize
+        let win = NSWindow(contentRect: hostView.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false
+        win.contentView = hostView
+        defer { win.close() }
+        hostView.layoutSubtreeIfNeeded()
+        let bitmap = try #require(hostView.bitmapImageRepForCachingDisplay(in: hostView.bounds))
+        hostView.cacheDisplay(in: hostView.bounds, to: bitmap)
+        #expect(bitmap.pixelsWide >= 254 && bitmap.pixelsHigh >= 180)
+        if let file = ProcessInfo.processInfo.environment["TAKO_SIDEBAR_PREVIEW"] {
+            let png = try #require(bitmap.representation(using: .png, properties: [:]))
+            try png.write(to: URL(fileURLWithPath: file))
+        }
+    }
+
     @Test func classicKeepsTheReferenceMetrics() {
         let m = SidebarRowMetrics.of(.classic)
         #expect(m.titleFont.pointSize == 12.5 && m.metaFont.pointSize == 11 && m.childFont.pointSize == 11.5)

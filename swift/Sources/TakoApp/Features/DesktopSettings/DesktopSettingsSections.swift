@@ -68,6 +68,7 @@ struct DesktopSettingsSectionBody: View {
             DesktopBlock(title: "Color Scheme", note: "Sidebar, canvas, menus and settings", palette: palette) { rows(["app-appearance"]) }
             DesktopBlock(title: "Sidebar", note: "How sessions are listed; only the look changes", palette: palette) {
                 DesktopSidebarStylePicker(preferences: model.preferences, palette: palette)
+                ServerIconPicker(preferences: model.preferences, palette: palette)
                 rows(["sidebar-group", "sidebar-text-size", "sidebar-secondary-text"])
             }
             DesktopBlock(title: "Interface Text", palette: palette) {
