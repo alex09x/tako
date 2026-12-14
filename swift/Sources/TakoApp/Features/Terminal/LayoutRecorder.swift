@@ -243,11 +243,11 @@ enum LayoutRecorder {
 
     static var presentation = Presentation()
 
-    static func restore(_ journal: LayoutJournal.Journal, app: Tako.App) {
+    static func restore(_ journal: LayoutJournal.Journal, app: Tako.App, into destination: NSWindow? = nil) {
         let decoder = JSONDecoder()
         var keyWindow: NSWindow?
         for entry in journal.windows {
-            var anchor: NSWindow?
+            var anchor: NSWindow? = destination
             var selected: NSWindow?
             var restoredWindows: [NSWindow] = []
             for (index, tab) in entry.tabs.enumerated() {
@@ -280,7 +280,7 @@ enum LayoutRecorder {
                 }
                 // As undoing a closed window rebuilds its tabs: shown, then
                 // joined to the first, in order.
-                controller.showWindow(nil)
+                if destination == nil { controller.showWindow(nil) }
                 if let anchor {
                     Tako.CustomTabGroup.join(window, to: anchor, select: false)
                 } else {
@@ -292,12 +292,12 @@ enum LayoutRecorder {
             }
             if let anchor {
                 let group = Tako.CustomTabGroup.group(for: anchor)
-                group.setWindowOrder(restoredWindows)
+                if destination == nil { group.setWindowOrder(restoredWindows) }
                 // WorkspaceStore already persisted each workspace's order.
                 // The group can contain tabs from several workspaces.
-                if let selected {
-                    group.select(selected)
-                    if entry.isKey { keyWindow = selected }
+                if let selected, destination == nil || entry.isKey || keyWindow == nil {
+                    if destination == nil { group.select(selected) }
+                    if entry.isKey || destination != nil { keyWindow = selected }
                 }
             }
             for win in restoredWindows {
@@ -305,6 +305,11 @@ enum LayoutRecorder {
                     controller.reflowSurfaces(forcePtyResize: true)
                 }
             }
+        }
+        if let destination {
+            // An import adds tabs to the caller. It never repositions local windows.
+            if let keyWindow { Tako.CustomTabGroup.group(for: destination).select(keyWindow) }
+            return
         }
         for group in Tako.CustomTabGroup.allGroups { group.syncWithActiveWorkspace() }
         Tako.CustomTabGroup.hideAllInactiveWindows()

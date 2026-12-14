@@ -8,7 +8,7 @@ A native macOS terminal with a permanent session sidebar and a canvas for tiled 
 [![Metal](https://img.shields.io/badge/Renderer-Metal-purple.svg)](https://developer.apple.com/metal/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**[Download Tako 0.2.7 for macOS](https://github.com/alex09x/tako/releases/download/v0.2.7/Tako-0.2.7.dmg)** · [Release notes](https://github.com/alex09x/tako/releases/tag/v0.2.7) · [Remote sessions](docs/remote-sessions.md) · [Plugin guide](docs/panel-plugins.md)
+**[Download Tako 0.3.0 for macOS](https://github.com/alex09x/tako/releases/download/v0.3.0/Tako-0.3.0.dmg)** · [Release notes](https://github.com/alex09x/tako/releases/tag/v0.3.0) · [Remote sessions](docs/remote-sessions.md) · [Plugin guide](docs/panel-plugins.md)
 
 ![Tako on macOS with two workspaces, a Git diff, floating tests, and inline pixel art](docs/media/tako-desktop-workspaces.webp)
 
@@ -30,7 +30,7 @@ Open the newly installed **Tako.app** from Applications (or your Homebrew `--app
 
 Open **+ → Add Remote Server…** in the sidebar. Choose a saved session or use
 **+** beside a connected host to start a shell. When you add a server again,
-Tako restores its saved tabs and splits. **Disconnect** keeps the panes on
+Tako restores its saved tabs and splits in the current window. **Disconnect** keeps the panes on
 this Mac. **Forget Only** removes them and leaves the remote processes running.
 To end all Tako sessions for the account, choose **End Sessions…** and check
 the host and session count before confirming.

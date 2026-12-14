@@ -115,7 +115,7 @@ extension RemoteSessions {
                     selected: 0, cancelIndex: 0, theme: nil) == 1
             }
             guard ready, window.isVisible, epoch(host) == generation else { return false }
-            await beginConnection(host)
+            await beginConnection(host, in: window)
             return epoch(host) == generation
         } catch {
             if window.isVisible {
@@ -128,7 +128,7 @@ extension RemoteSessions {
 
     /// Only an explicit connection may open server windows. A periodic
     /// refresh must never reopen a pane the user has just detached.
-    func beginConnection(_ host: Host) async {
+    func beginConnection(_ host: Host, in window: NSWindow) async {
         remember(host)
         observe(host)
         let hasPanes = bindings.values.contains { link in
@@ -140,7 +140,7 @@ extension RemoteSessions {
         }
         guard !hasPanes else { return }
         // A fresh or older broker can legitimately have no layout.
-        do { try await loadServerLayout(host) }
+        do { try await loadServerLayout(host, window) }
         catch SharedLayoutSync.Failure.openTabs { return }
         catch { NSLog("Tako: server layout unavailable, keeping session list") }
     }

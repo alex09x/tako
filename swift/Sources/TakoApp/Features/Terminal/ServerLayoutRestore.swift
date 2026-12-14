@@ -87,7 +87,7 @@ extension SharedLayoutSync {
         guard let window else { return }
         Task {
             do {
-                try await load(host)
+                try await load(host, in: window)
             } catch {
                 let message = (error as? Failure) == .openTabs
                     ? "Detach the open panes for this host before restoring its layout."
@@ -97,16 +97,16 @@ extension SharedLayoutSync {
         }
     }
 
-    func load(_ host: Host) async throws {
+    func load(_ host: Host, in window: NSWindow) async throws {
         let store = RemoteSessions.shared
         let generation = store.epoch(host)
         try await duringImport(host) {
             guard generation == store.epoch(host) else { throw Failure.unavailable }
-            try await importLayout(host, generation: generation)
+            try await importLayout(host, generation: generation, in: window)
         }
     }
 
-    private func importLayout(_ host: Host, generation: Int) async throws {
+    private func importLayout(_ host: Host, generation: Int, in window: NSWindow) async throws {
         let store = RemoteSessions.shared
         guard !TerminalController.all.contains(where: { controller in
             controller.surfaceTree.contains { $0.remoteSession?.host == host }
@@ -137,7 +137,10 @@ extension SharedLayoutSync {
             }
         }
         // A partial window restore must never replace the complete server document.
-        LayoutRecorder.restore(journal, app: app)
+        guard window.windowController is TerminalController, !Tako.CustomTabGroup.isClosed(window),
+              let target = Tako.CustomTabGroup.group(for: window).selectedWindow,
+              !Tako.CustomTabGroup.isClosed(target) else { throw Failure.unavailable }
+        LayoutRecorder.restore(journal, app: app, into: target)
         let created = TerminalController.all.filter { controller in
             controller.surfaceTree.contains { $0.remoteSession?.host == host }
         }

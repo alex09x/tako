@@ -32,7 +32,10 @@ The Mac retains a local recovery journal for relaunch and offline use. After a
 reboot a missing generated local session starts a fresh shell in its directory.
 
 Adding or connecting to a server restores its saved layout automatically when
-this Mac has no panes open for that host. **Restore Server Layout** in the
+this Mac has no panes open for that host. Starting with Tako 0.3.0, the saved
+tabs join the window where you connected. Your existing tabs stay in place.
+Windows you opened separately still reopen separately when you relaunch Tako.
+**Restore Server Layout** in the
 server menu retries the import. An existing writer keeps
 its PTY. Detach there and press Return in the waiting pane to reconnect.
 The server checks revisions on writes. A client with an older copy keeps

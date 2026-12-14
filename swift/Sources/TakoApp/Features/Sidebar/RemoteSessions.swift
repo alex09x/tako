@@ -15,11 +15,11 @@ import TakoRemote
 final class RemoteSessions: ObservableObject {
     static let shared: RemoteSessions = {
         let store = RemoteSessions(defaults: .tako)
-        store.loadServerLayout = { try await SharedLayoutSync.shared.load($0) }
+        store.loadServerLayout = { try await SharedLayoutSync.shared.load($0, in: $1) }
         return store
     }()
 
-    var loadServerLayout: (Host) async throws -> Void = { _ in }
+    var loadServerLayout: (Host, NSWindow) async throws -> Void = { _, _ in }
 
     struct Host: Hashable, Identifiable {
         let address: String

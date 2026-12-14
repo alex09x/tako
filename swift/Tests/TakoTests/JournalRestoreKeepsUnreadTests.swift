@@ -66,6 +66,39 @@ struct JournalRestoreKeepsUnreadTests {
     }
 
     /// Two relaunches in a row through the production journal restore.
+    @Test func importingServerTabsPreservesLocalGroupAndFrame() throws {
+        TerminalTestSupport.preventQuitting()
+        let saved = store.workspaces
+        let original = LayoutRecorder.presentation
+        let (owner, local) = TerminalTestSupport.loaded()
+        let group = Tako.CustomTabGroup.group(for: local)
+        let frame = local.frame
+        var added = [TerminalController]()
+        defer {
+            LayoutRecorder.presentation = original
+            for controller in added + [owner] {
+                controller.surfaceTree.forEach { $0.pty?.terminate() }
+                if let win = controller.window { Tako.CustomTabGroup.close(win); win.orderOut(nil) }
+            }
+            store.workspaces = saved
+        }
+        LayoutRecorder.presentation = .init(loadWindow: { controller in
+            added.append(controller)
+            return attach(controller)
+        }, activate: {})
+        let ids = [UUID().uuidString, UUID().uuidString]
+        let windows = ids.enumerated().map { i, id in
+            LayoutJournal.Window(frame: CGRect(x: 20, y: 50, width: 800, height: 480),
+                isKey: i == 1, selectedTab: 0, tabs: [
+                    ["tabIdentifier": id, "surfaceTree": ["version": 1, "root": ["view": ["id": UUID().uuidString]]]] as [String: Any]
+                ])
+        }
+        LayoutRecorder.restore(.init(generation: 1, windows: windows), app: Tako.App(), into: local)
+        #expect(group.windows.map(\.stableTabIdentifier) == [local.stableTabIdentifier] + ids)
+        #expect(group.selectedWindow?.stableTabIdentifier == ids.last)
+        #expect(group.windows.allSatisfy { $0.frame == frame })
+    }
+
     @Test func twoJournalRestoresKeepTheStoredTabsAndLeaveUnseenTabsUnread() throws {
         TerminalTestSupport.preventQuitting()
         let hidden = store.createWorkspace(name: "journal-hidden-\(UUID().uuidString.prefix(6))").id

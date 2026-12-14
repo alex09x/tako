@@ -20,13 +20,15 @@ struct RemotePaneRestoreTests {
         store.hide(host)
         store.forget(host)
         var loads = [RemoteSessions.Host]()
-        store.loadServerLayout = { [weak store] requested in
+        let origin = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+        store.loadServerLayout = { [weak store] requested, target in
+            #expect(target === origin)
             #expect(store?.saved.contains(requested) == true)
             #expect(store?.paused.contains(requested) == false)
             #expect(store?.groups.first?.host == requested)
             loads.append(requested)
         }
-        await store.beginConnection(host)
+        await store.beginConnection(host, in: origin)
         #expect(loads == [host])
         store.receive(.init(host: host))
         store.receive(.init(host: host))
@@ -67,12 +69,12 @@ struct RemotePaneRestoreTests {
         store.remember(host)
         store.observe(host)
         store.bind(pane, to: row, on: host)
-        store.loadServerLayout = { _ in Issue.record("parked panes should not be duplicated") }
+        store.loadServerLayout = { _, _ in Issue.record("parked panes should not be duplicated") }
         for _ in 0..<2 {
             executable = nil
             store.hide(host)
             #expect(pane.core.bufferText().contains("Disconnected"))
-            await store.beginConnection(host)
+            await store.beginConnection(host, in: window)
             executable = cli.path
             store.receive(.init(host: host, failure: "temporary failure"))
             #expect(pane.pty == nil)
