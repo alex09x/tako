@@ -45,12 +45,13 @@ struct ShellBootstrapWitness {
 
     /// Source the same printf in the actual shell, through a short HID
     /// command. A fresh 0600 script avoids typing its long variable list.
-    func writeCommand(in work: URL) throws -> URL {
+    func writeCommand(in work: URL, broker: Bool = false) throws -> URL {
         var template = Array(work.appendingPathComponent("b.XXXXXX").path.utf8CString)
         let descriptor = mkstemp(&template)
         guard descriptor >= 0 else { throw Failure("no private bootstrap script: errno \(errno)") }
         let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        let command = "printf '%s|%s|%s|%s|%s|%s' \"$HOME\" \"$XDG_DATA_HOME\" \"$HISTFILE\" \"$TAKO_SESSIONS_HOME\" \"$ZDOTDIR\" '\(token)' > '\(work.appendingPathComponent(fileName).path)'\n"
+        let namespace = broker ? "TAKO_SERVER_DIR" : "TAKO_SESSIONS_HOME"
+        let command = "printf '%s|%s|%s|%s|%s|%s' \"$HOME\" \"$XDG_DATA_HOME\" \"$HISTFILE\" \"$\(namespace)\" \"$ZDOTDIR\" '\(token)' > '\(work.appendingPathComponent(fileName).path)'\n"
         try file.write(contentsOf: Data(command.utf8))
         try file.close()
         return URL(fileURLWithPath: String(cString: template))

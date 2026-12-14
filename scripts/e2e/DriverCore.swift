@@ -221,10 +221,12 @@ final class Driver {
             // launch's environment, never the owner's.
             let witness = ShellBootstrapWitness()
             let file = witness.fileName
-            let command = try witness.writeCommand(in: work)
+            let broker = env["TAKO_SERVER_DIR"] != nil
+            let namespace = broker ? "TAKO_SERVER_DIR" : "TAKO_SESSIONS_HOME"
+            let command = try witness.writeCommand(in: work, broker: broker)
             try run("source '\(command.path)'")
             timing.mark("bootstrap-typed")
-            let want = ["HOME", "XDG_DATA_HOME", "HISTFILE", "TAKO_SESSIONS_HOME", "ZDOTDIR"].map { env[$0] ?? "" }.joined(separator: "|")
+            let want = ["HOME", "XDG_DATA_HOME", "HISTFILE", namespace, "ZDOTDIR"].map { env[$0] ?? "" }.joined(separator: "|")
             var seen: String?
             guard wait(for: {
                 guard let text = try? String(contentsOf: self.work.appendingPathComponent(file), encoding: .utf8),
@@ -238,7 +240,7 @@ final class Driver {
             guard env["HOME"] == nil || seen == want else {
                 throw Failure("the first shell does not run in this launch's environment: \(seen), want \(want)")
             }
-            print("first shell (HOME|XDG_DATA_HOME|HISTFILE|TAKO_SESSIONS_HOME|ZDOTDIR): \(seen)")
+            print("first shell (HOME|XDG_DATA_HOME|HISTFILE|\(namespace)|ZDOTDIR): \(seen)")
             timing.mark("bootstrap-receipt")
         }
         usleep(300_000)
