@@ -146,17 +146,23 @@ extension RemoteSessions {
     }
 
     func prepare(_ host: Host, confirm: (String, String) async -> Bool) async throws -> Bool {
-        struct Probe: Decodable { let installed: Bool; let target: String; let version: String }
+        struct Probe: Decodable {
+            let installed: Bool
+            let target: String
+            let availableVersion: String?
+            let version: String?
+        }
         struct Status: Decodable { let runtime: Bool; let version: Int }
         let check = try await run(host, ["server", "probe"], as: Probe.self)
         if !check.installed {
-            guard await confirm(check.target, check.version) else { return false }
+            guard let version = check.availableVersion ?? check.version,
+                  await confirm(check.target, version) else { return false }
             struct Installed: Decodable { let target: String }
             _ = try await run(host, ["server", "install"], as: Installed.self, timeout: 120)
         }
         let status = try await run(host, ["remote", "status"], as: Status.self)
         guard status.runtime, status.version == 1 else {
-            throw PanelSnapshot.Failure(message: "Tako Server needs a working session runtime and TRP 1.")
+            throw PanelSnapshot.Failure(message: "Update tako and tako-session in ~/.local/bin on this host. Tako requires TRP 1 and a working runtime.")
         }
         return true
     }

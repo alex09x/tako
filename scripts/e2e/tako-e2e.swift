@@ -4200,7 +4200,9 @@ struct TakoE2E {
             let historyBefore = Driver.ownerHistoryStamp()
             var failure: Error?
             do {
-                try driver.launch()
+                // persist-live owns both launches. An extra shell killed before
+                // setup leaves a crash journal in the very profile under test.
+                if scenario.name != "persist-live" { try driver.launch() }
                 try scenario.body(driver)
             } catch {
                 failure = error

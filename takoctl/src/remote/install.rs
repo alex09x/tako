@@ -45,7 +45,12 @@ fn parse_probe(text: &str) -> Result<Value> {
     if !pin["platforms"][target].is_object() {
         return Err("Missing host package".into());
     }
-    Ok(json!({"target":target,"installed":installed,"version":pin["version"]}))
+    // A file check identifies an installation, never its release. The client
+    // negotiates compatibility with the running broker via remote status.
+    Ok(json!({
+        "target":target, "installed":installed, "availableVersion":pin["version"],
+        "version":if installed { Value::Null } else { pin["version"].clone() }
+    }))
 }
 
 pub fn probe(host: &str) -> Result<Value> {
@@ -171,10 +176,10 @@ fn probe_distinguishes_missing_tools_from_bad_connections() {
         let missing = parse_probe(&format!("{system}\nmissing\n")).unwrap();
         assert_eq!(missing["target"], target);
         assert_eq!(missing["installed"], false);
-        assert_eq!(
-            parse_probe(&format!("{system}\nready\n")).unwrap()["installed"],
-            true
-        );
+        let ready = parse_probe(&format!("{system}\nready\n")).unwrap();
+        assert_eq!(ready["installed"], true);
+        assert!(ready["version"].is_null());
+        assert_eq!(ready["availableVersion"], missing["version"]);
     }
     for invalid in [
         "",
