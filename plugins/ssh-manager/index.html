@@ -92,6 +92,11 @@ function render(){
   const actions=el(card,'nav')
   button(actions,'Connect',async()=>{detail.textContent='';await tako.terminal('ssh',record?.args??['--',name])})
   button(actions,'Edit',()=>edit(name,record))
+  if(tako.remoteSessions)button(actions,'Sessions',async()=>{
+   detail.textContent=''
+   const result=await tako.remoteSessions((user?user+'@':'')+host,port)
+   if(result)detail.textContent='Remote sessions are in the left sidebar.'
+  })
   const star=button(actions,marked?'★ In palette':'☆ Add to palette',async()=>{
    if(record)saved=await tako.saveItem({...record,marked:!marked})
    else pinned=new Set((await tako.mark(name,!marked)).filter(valid))

@@ -150,6 +150,7 @@ struct SessionSidebarView: View {
         VStack(spacing: 0) {
             headerView(sessionCount: totalSessions, attentionCount: waitingCount)
             PluginIndicatorStrip(window: targetWindow, slot: "sidebar")
+            if windowIsPresented { RemoteSessionRows(window: targetWindow) }
             searchBar
             if SidebarChromeMetrics.showsSegments(style: sidebarPreferences.sidebarStyle,
                                                    grouping: sidebarPreferences.sidebarGrouping) {

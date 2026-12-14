@@ -12,6 +12,9 @@ pub const USAGE: &str = "\
 usage: takoctl [--json] <command> [options]
 
 commands:
+  server --help           persistent local and remote sessions over SSH
+  plugin list             list available panels in the target terminal
+  plugin ACTION ID        enable, disable, open or toggle a panel
   theme [list|fonts|keys]  list themes, installed fonts, or supported appearance keys
   theme show NAME         print complete config (--json: response envelope)
   theme create NAME       global appearance, or --from PRESET | --file PATH | --stdin

@@ -28,6 +28,7 @@ struct WebPluginView: NSViewRepresentable {
           const request = (op, key) => window.webkit.messageHandlers.panel.postMessage({op,key});
           window.tako = Object.freeze({
                 version: "1.0",
+                remoteSessions: (host, port = "") => request("remoteSessions", JSON.stringify([host, port])),
                 sessions: () => request("sessions", ""),
                 openDirectory: path => request("openDirectory", path),
                 focus: id => request("focus", id),
@@ -138,6 +139,12 @@ struct WebPluginView: NSViewRepresentable {
                 return
             }
             switch op {
+            case "remoteSessions":
+                guard !retired, !plugin.local, plugin.id == "ssh-manager", let surface,
+                      let parts = try? JSONDecoder().decode([String].self, from: Data(key.utf8)), parts.count == 2 else {
+                    replyHandler(nil, "Requires the bundled SSH Manager"); return
+                }
+                RemoteSessions.shared.select(host: parts[0], port: parts[1], surface: surface, reply: replyHandler)
             case "sessions", "focus", "indicator", "terminal", "openDirectory":
                 handleSDK(op, key: key, reply: replyHandler)
             case "cwd": replyHandler(directory ?? "", nil)

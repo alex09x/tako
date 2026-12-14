@@ -262,6 +262,8 @@ enum ControlCommands {
                 return .ok(version())
             case "tree":
                 return .ok(tree(all, active: activePane(all)))
+            case "plugin":
+                return .ok(try pluginCommand(request, all: all))
             case "history":
                 return .ok(try historyCommand(request, all: all))
             case "triggers":

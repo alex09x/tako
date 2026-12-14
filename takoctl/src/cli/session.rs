@@ -18,6 +18,24 @@ pub fn parse(
     positional: &mut Vec<String>,
 ) -> Result<Option<()>, String> {
     match cmd {
+        "plugin" => {
+            let (action, id) = match positional.as_slice() {
+                [] => ("list", None),
+                [action] if action == "list" => ("list", None),
+                [action, id]
+                    if matches!(action.as_str(), "enable" | "disable" | "open" | "toggle") =>
+                {
+                    (action.as_str(), Some(id.clone()))
+                }
+                _ => return Err("plugin list | enable|disable|open|toggle ID".into()),
+            };
+            args.insert("action".into(), Value::String(action.into()));
+            if let Some(id) = id {
+                args.insert("id".into(), Value::String(id));
+            }
+            positional.clear();
+            Ok(Some(()))
+        }
         "workspace" => {
             let sub = if positional.is_empty() {
                 "list".to_string()

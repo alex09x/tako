@@ -1,6 +1,25 @@
+// Tako — remote terminal sessions
+// Copyright (c) 2026 Alexander Panasenko
+// Contact: alex@prod.codes
+// Author: https://prod.codes/about/
+// Project: https://github.com/alex09x/tako
+// SPDX-License-Identifier: MIT
 import AppKit
 import Cocoa
 import TakoKit
+
+// The Homebrew link points to the GUI executable. Forward subcommands before
+// AppKit starts, leaving Finder launches, +actions and GUI flags untouched.
+if let first = CommandLine.arguments.dropFirst().first,
+   !first.hasPrefix("+"),
+   (!first.hasPrefix("-") || ["--help", "-h", "--json", "--socket", "--bundle-id", "--target", "--ssh-port", "--share-ssh"].contains(first)),
+   let cli = CommandLineTool.bundled {
+    var words = (["tako"] + Array(CommandLine.arguments.dropFirst())).map { strdup($0) }
+    words.append(nil)
+    words.withUnsafeMutableBufferPointer { _ = execv(cli, $0.baseAddress!) }
+    perror("takoctl")
+    exit(126)
+}
 
 // Initialize Tako global state. We do this once right away because the
 // CLI APIs require it and it lets us ensure it is done immediately for the
@@ -24,16 +43,6 @@ if tako_init(UInt(CommandLine.argc), CommandLine.unsafeArgv) != TAKO_SUCCESS {
         // gracefully in the future.
         exit(1)
     }
-}
-
-// `tako` is the app, not a command line: `--help` answers and exits instead of
-// opening a GUI that never prints help (the command line is `takoctl`).
-if CommandLine.arguments.dropFirst().contains(where: { ["--help", "-h", "help"].contains($0) }) {
-    print("""
-    tako is the Tako terminal app; it does not take commands.
-    Control a running Tako with `takoctl` (try `takoctl --help`).
-    """)
-    exit(0)
 }
 
 // This will run the CLI action and exit if one was specified. A CLI

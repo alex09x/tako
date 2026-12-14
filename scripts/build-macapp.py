@@ -14,6 +14,7 @@ bundle.
 """
 import hashlib, json, os, subprocess, sys, shutil, plistlib
 import tako_core
+import remote_tools
 from macapp_signing import sign_bundle
 from macapp_privacy import PRIVACY_USAGE_DESCRIPTIONS
 
@@ -192,6 +193,16 @@ if not keyed(core_ui_stamp, [core_ui_lib, core_ui_module], [__file__]):
          "-o", core_ui_lib, *tako_core.ui_swift_files(CORE)], "module TakoCoreUI")
     record_key(core_ui_stamp)
 
+remote = os.path.join(CORE["checkout"], "remote")
+remote_lib = os.path.join(BUILD, "libTakoRemote.a")
+remote_module = os.path.join(BUILD, "TakoRemote.swiftmodule")
+remote_sources = swift_files(os.path.join(remote, "Sources", "TakoRemote"))
+if not remote_sources:
+    sys.exit("Missing TakoRemote in the pinned SDK. Resolve swift/Package.swift again.")
+run(["swiftc", "-emit-module", "-emit-library", "-static", "-parse-as-library",
+     "-module-name", "TakoRemote", *BASE, "-emit-module-path", remote_module,
+     "-o", remote_lib, *remote_sources], "module TakoRemote")
+
 files = swift_files("swift/Sources/TakoApp")
 
 # The incremental build needs an object file named for every source. It is
@@ -222,7 +233,7 @@ run(["swiftc", "-module-name", "Tako", *BASE, *OPT,
      *files,
      os.path.join(BUILD, "TakoObjC.o"),
      os.path.join(BUILD, "libTakoKit.a"),
-     core_ui_lib,
+     core_ui_lib, remote_lib,
      CORE_SLICE["library"],
      "-framework", "Cocoa", "-framework", "SwiftUI",
      "-framework", "UserNotifications", "-framework", "CoreText",
@@ -242,6 +253,7 @@ shutil.copy(binary, os.path.join(macos, "Tako"))
 # the shell integration's `path` feature puts it on every pane's PATH.
 run(["mitts", "build", "--release", "--manifest-path", "takoctl/Cargo.toml"], "build takoctl")
 shutil.copy("takoctl/target/release/takoctl", os.path.join(macos, "takoctl"))
+remote_tools.bundle(APP, CORE["version"])
 # Scripts belong in sealed Resources rather than the signed Mach-O directory.
 shutil.copy("scripts/tako-hook.py", os.path.join(res, "tako-hook.py"))
 panels = os.path.join(res, "PanelPlugins")

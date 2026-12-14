@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "platforms": {
+    "linux-arm64": {
+      "archive": "tako-remote-0.2.0-linux-arm64.tar.gz",
+      "sha256": "dcf906bfcff5eaa26c7c5226dba1862a7c557ebb5ff248909d0a250b437cec42",
+      "tako": "0b3f1ab88f0c150ed99697a325bf6fd0a5b39ee383145622d21e0e930ccf37b2",
+      "tako-session": "af542bf17bde6a2f886eedf8a9fafa75c340763d52fbf904f7390f415335042d"
+    },
+    "linux-x86_64": {
+      "archive": "tako-remote-0.2.0-linux-x86_64.tar.gz",
+      "sha256": "8c2fec70a03ebb257c4cf17433b6662f3fea2ee8c8f97c97801bf7a37d5d9b0e",
+      "tako": "a53de8563616d5268208834164b589c9e2c7a77a851fa24439c230890e2a151c",
+      "tako-session": "a59245af3df23b209b5dc243de99da402fe0455c7995558a72eb792c2619f97c"
+    },
+    "macos-arm64": {
+      "archive": "tako-remote-0.2.0-macos-arm64.zip",
+      "sha256": "fe4ffafdde164ff86b08e506a7c8aad926c790210c951738d225181e7d8b7646",
+      "tako": "39090deba4ac35c3875f2bf8361f609be62d88426dfad93b930c8bdeb4ab65f5",
+      "tako-session": "4c0ed1085dd882bac938a8091717c76acc98cf6ea309f0b3512a95651f46a090"
+    }
+  }
+}

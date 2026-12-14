@@ -58,6 +58,10 @@ enum PanelLaunch {
     static func execute(_ key: String, plugin: PanelPlugin, directory: String?,
                         arguments: String? = nil) async throws -> Result {
         let process = try process(key, plugin: plugin, directory: directory, arguments: arguments)
+        return try await collect(process, timeout: arguments == nil ? 12 : 120)
+    }
+
+    static func collect(_ process: Process, timeout: Int) async throws -> Result {
         let pipes = [Pipe(), Pipe()]
         process.standardOutput = pipes[0]
         process.standardError = pipes[1]
@@ -69,7 +73,7 @@ enum PanelLaunch {
                 for pipe in pipes { try? pipe.fileHandleForReading.close() }
             }
             var descriptors = pipes.map { pollfd(fd: $0.fileHandleForReading.fileDescriptor, events: Int16(POLLIN), revents: 0) }
-            let deadline = ContinuousClock.now + .seconds(arguments == nil ? 12 : 120)
+            let deadline = ContinuousClock.now + .seconds(timeout)
             var results = [Data(), Data()]
             while descriptors.contains(where: { $0.fd >= 0 }) || process.isRunning {
                 try Task.checkCancellation()

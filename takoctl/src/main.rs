@@ -23,6 +23,7 @@
 mod cli;
 mod hooks;
 mod mcp;
+mod remote;
 mod reports;
 mod screenshot;
 mod skills;
@@ -173,10 +174,8 @@ fn run_mcp(opts: &Options) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
-    let argv: Vec<String> = std::env::args().skip(1).collect();
-    run_cli(&argv)
+    remote::entry(std::env::args().collect())
 }
-
 pub fn run_cli(argv: &[String]) -> ExitCode {
     let opts = match parse(argv) {
         Ok(o) => o,

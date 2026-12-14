@@ -26,6 +26,15 @@ brew install --cask alex09x/apps/tako
 
 Open the newly installed **Tako.app** from Applications (or your Homebrew `--appdir`). Click **Open** if macOS asks for confirmation. Until you approve that prompt, macOS can hold `takoctl` before it starts, so a command may wait silently. Once a Tako window appears, run `takoctl --json tree` to see your terminal layout. With the DMG installation, Tako's first-start setup offers to link `takoctl` into a writable bin directory (add that directory to your `PATH` if needed), and **Tako → Install takoctl Command…** does the same later; the CLI itself is at `/Applications/Tako.app/Contents/MacOS/takoctl`.
 
+## Remote sessions
+
+The [Tako Remote guide](docs/remote-sessions.md) covers the unified `tako`
+command, Linux and Mac hosts, SSH transport, session persistence and benchmarks.
+Tako uses [TakoCore 0.2.0](https://github.com/alex09x/tako-core/releases/tag/v0.2.0).
+The macOS app includes the server and matching host tools for Apple silicon
+and Linux (x86_64 and arm64). See the [TRP 1 specification](https://takocore.com/trp/)
+for the wire format and examples. Remote commands require Tako 0.2.6 or later.
+
 ## Plugins for macOS
 
 Press **⇧⌘P** in a terminal and type a panel name. Run the same command

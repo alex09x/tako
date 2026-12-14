@@ -1,0 +1,97 @@
+// Tako — remote terminal sessions
+// Copyright (c) 2026 Alexander Panasenko
+// Contact: alex@prod.codes
+// Author: https://prod.codes/about/
+// Project: https://github.com/alex09x/tako
+// SPDX-License-Identifier: MIT
+
+mod install;
+mod signals;
+#[cfg(test)]
+mod tests;
+use std::process::ExitCode;
+use tako_client::commands::{self, HELP};
+
+fn dispatch(argv: &[String]) -> Option<ExitCode> {
+    let raw: Vec<_> = argv.iter().map(String::as_str).collect();
+    let (json, args) = match raw.as_slice() {
+        ["--json", rest @ ..] => (true, rest),
+        other => (false, other),
+    };
+    if let ["server", "install", host, files @ ..] = args {
+        return Some(match install::install(host, files) {
+            Ok(result) => {
+                if json {
+                    println!("{}", serde_json::json!({"ok":true,"result":result}));
+                } else {
+                    println!("{result}");
+                }
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                if json {
+                    println!("{}", serde_json::json!({"ok":false,"error":{"message":e}}));
+                } else {
+                    eprintln!("tako: {e}");
+                }
+                ExitCode::FAILURE
+            }
+        });
+    }
+    if matches!(args, ["server", "serve" | "connect"]) {
+        use std::os::unix::process::CommandExt;
+        let result = tako_client::local::executable().map(|path| {
+            std::process::Command::new(path)
+                .args(args)
+                .exec()
+                .to_string()
+        });
+        eprintln!("tako: {}", result.unwrap_or_else(|e| e));
+        return Some(ExitCode::FAILURE);
+    }
+    commands::dispatch(argv, signals::mirror)
+}
+
+pub fn entry(args: Vec<String>) -> ExitCode {
+    let mut argv = &args[1..];
+    if let [flag, rest @ ..] = argv
+        && flag == "--share-ssh"
+    {
+        // No other threads have started at CLI entry.
+        unsafe {
+            std::env::set_var("TAKO_REMOTE_SHARE", "1");
+        }
+        argv = rest;
+    }
+    if let [flag, port, cmd, ..] = argv
+        && flag == "--ssh-port"
+        && (cmd == "remote" || cmd == "connect")
+    {
+        // Entry runs before starting any threads.
+        unsafe {
+            std::env::set_var("TAKO_REMOTE_PORT", port);
+        }
+        return dispatch(&argv[2..]).unwrap_or(ExitCode::FAILURE);
+    }
+    let unified = std::path::Path::new(&args[0])
+        .file_name()
+        .is_some_and(|v| v == "tako");
+    if unified && (argv.is_empty() || matches!(argv[0].as_str(), "help" | "--help" | "-h")) {
+        println!(
+            "tako · terminal and remote sessions\n{HELP}\n  tako server install HOST [CLI_PATH SESSION_PATH]\n{}",
+            crate::USAGE
+        );
+        return ExitCode::SUCCESS;
+    }
+    let words: Vec<_> = argv.iter().map(String::as_str).collect();
+    if let Some(result) = commands::from_session(&words) {
+        return match result {
+            Ok(_) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("tako: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    dispatch(argv).unwrap_or_else(|| crate::run_cli(argv))
+}

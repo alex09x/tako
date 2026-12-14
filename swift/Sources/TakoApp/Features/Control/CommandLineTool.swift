@@ -1,3 +1,9 @@
+// Tako — remote terminal sessions
+// Copyright (c) 2026 Alexander Panasenko
+// Contact: alex@prod.codes
+// Author: https://prod.codes/about/
+// Project: https://github.com/alex09x/tako
+// SPDX-License-Identifier: MIT
 import AppKit
 import TakoCoreUI
 
@@ -6,7 +12,7 @@ import TakoCoreUI
 /// at launch, and on demand from the Tako menu.
 @MainActor
 enum CommandLineTool {
-    static let name = "takoctl"
+    nonisolated static let name = "takoctl"
     /// Remembers "Don't Ask Again" from the launch question.
     static let declinedKey = "TakoctlInstallDeclined"
 
@@ -25,10 +31,13 @@ enum CommandLineTool {
     }
 
     /// The copy inside this app, if the bundle carries one.
-    static var bundled: String? {
-        guard let dir = Bundle.main.executableURL?.deletingLastPathComponent() else { return nil }
+    nonisolated static var bundled: String? {
+        guard let dir = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent() else { return nil }
         let path = dir.appendingPathComponent(name).path
-        return FileManager.default.isExecutableFile(atPath: path) ? path : nil
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
+              !isDirectory.boolValue, FileManager.default.isExecutableFile(atPath: path) else { return nil }
+        return path
     }
 
     /// True when some directory on the list already has a `takoctl` that
@@ -116,7 +125,15 @@ enum CommandLineTool {
         let link = (dir as NSString).appendingPathComponent(name)
         let fresh = (dir as NSString).appendingPathComponent(".\(name).\(UUID().uuidString)")
         if (try? FileManager.default.createSymbolicLink(atPath: fresh, withDestinationPath: bundled)) != nil {
-            if rename(fresh, link) == 0 { return link }
+            if rename(fresh, link) == 0 {
+                let launcher = URL(fileURLWithPath: bundled).deletingLastPathComponent().appendingPathComponent("Tako").path
+                if FileManager.default.isExecutableFile(atPath: launcher) {
+                    // Never replace a user command or a Homebrew-managed link.
+                    try? FileManager.default.createSymbolicLink(atPath: (dir as NSString).appendingPathComponent("tako"),
+                                                               withDestinationPath: launcher)
+                }
+                return link
+            }
             try? FileManager.default.removeItem(atPath: fresh)
         }
         return nil
@@ -143,7 +160,7 @@ enum CommandLineTool {
             Task { @MainActor in
                 let answer = await TerminalDialogView.choose(
                     in: window, title: "Install the takoctl command?",
-                    lines: TUIText.plain("takoctl drives Tako from a shell or a script: windows, tabs, splits, running programs and reading what they print. Installing links it where your shell finds it.", width: 56),
+                    lines: TUIText.plain("Install takoctl and, if available, the short name tako. Run tako to launch the app or tako tree to list panes.", width: 56),
                     choices: [.init(title: "Not Now", kind: .normal),
                               .init(title: "Don't Ask Again", kind: .normal),
                               .init(title: "Install", kind: .primary)],

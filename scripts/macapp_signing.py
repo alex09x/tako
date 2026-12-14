@@ -46,6 +46,7 @@ def verify_source_checkout(source, root, runner=subprocess.run):
     result = runner(["git", "status", "--porcelain", "--untracked-files=all", "--",
                      "swift/Package.swift", "swift/Package.resolved", "scripts/tako_core.py",
                      RUNTIME_PIN, "scripts/session_runtime.py",
+                     "packaging/remote-tools.json", "scripts/remote_tools.py",
                      "scripts/generate-sbom.py", "scripts/sbom_models.py", "scripts/sbom_resolver.py",
                      "scripts/sbom_spdx.py", "scripts/sbom_cyclonedx.py"],
                     cwd=root, check=True, capture_output=True, text=True)
@@ -148,6 +149,11 @@ def sign_bundle(app, identity, runner=subprocess.run):
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
+    broker = app / "Contents/Helpers/tako-server"
+    if broker.is_symlink():
+        raise ValueError("linked server helper is not allowed")
+    if broker.is_file():
+        execute(command + [broker])
     execute(command + [client])
     execute(command + ["--entitlements", ENTITLEMENTS, app])
     execute(["codesign", "--verify", "--deep", "--strict", app])

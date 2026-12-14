@@ -32,6 +32,23 @@ pub use workspace::workspace_report;
 
 pub fn render(cmd: &str, result: &Value) -> String {
     match cmd {
+        "plugin" => result["plugins"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|p| {
+                format!(
+                    "{}\t{}\t{}\n",
+                    p["id"].as_str().unwrap_or(""),
+                    if p["enabled"] == true {
+                        "enabled"
+                    } else {
+                        "disabled"
+                    },
+                    p["name"].as_str().unwrap_or("").escape_default()
+                )
+            })
+            .collect(),
         "theme" => theme::report(result),
         "version" => format!(
             "{} {} (build {}), protocol {}",

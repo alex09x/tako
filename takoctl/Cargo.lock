@@ -157,12 +157,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "tako-client"
+version = "0.2.0"
+source = "git+https://github.com/alex09x/tako-core?tag=v0.2.0#b24e29c2b6246e211049f5e80c1b5faf77908897"
+dependencies = [
+ "libc",
+ "serde_json",
+ "sha2",
+ "tako-protocol",
+]
+
+[[package]]
+name = "tako-protocol"
+version = "0.2.0"
+source = "git+https://github.com/alex09x/tako-core?tag=v0.2.0#b24e29c2b6246e211049f5e80c1b5faf77908897"
+dependencies = [
+ "libc",
+ "serde_json",
+]
+
+[[package]]
 name = "takoctl"
 version = "0.1.7"
 dependencies = [
  "libc",
  "serde_json",
  "sha2",
+ "tako-client",
 ]
 
 [[package]]

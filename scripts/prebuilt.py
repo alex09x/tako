@@ -39,7 +39,7 @@ SCHEMA = 1
 # toolchain pin, the lockfiles (the engine's is the tako-core release in
 # Package.resolved), and the scripts that turn sources into the bundle.
 PINS = ["rust-toolchain.toml", "swift/Package.resolved", "takoctl/Cargo.lock", "scripts/build-macapp.py",
-        "scripts/tako_core.py",
+        "scripts/tako_core.py", "scripts/remote_tools.py", "packaging/remote-tools.json",
         "scripts/macapp_signing.py", "scripts/session_runtime.py", "packaging/session-runtime.json",
         "scripts/e2e-macapp.sh"]
 # What resealing under another bundle id may change, and nothing else.

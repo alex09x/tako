@@ -28,6 +28,7 @@ function installBridge() {
   const saved = () => structuredClone([...records.values()])
   window.fixture = { marks, records, launches }
   window.tako = {
+    async remoteSessions(host, port) { launches.push(['sessions',host,port]); return false },
     async exec(key) {
       if (key !== 'aliases') throw Error('Unexpected program: ' + key)
       return { stdout: 'alpha bravo charlie delta\nalpha\n', exitCode: 0 }
@@ -165,6 +166,12 @@ async function exercise(scenario) {
     await refresh()
     equal(marked('alex@new.test'), true)
     equal(launches, [])
+  } else if (scenario === 'remote') {
+    await create()
+    fill('builder', 'build.test', 'worker', '2222')
+    await save()
+    await click('nav button:nth-child(3)',card('builder'))
+    equal(launches,[['sessions','worker@build.test','2222']])
   } else throw Error('Unknown test')
 }
 
@@ -176,7 +183,7 @@ test('manifest binds saved favorites to the declared SSH command', () => {
 })
 
 describe('SSH Manager in Chromium', () => {
-  const scenarios = ['stars', 'profile', 'alias', 'validation']
+  const scenarios = ['stars', 'profile', 'alias', 'validation', 'remote']
   const results = new Map()
 
   // Each iframe owns its DOM and bridge. Only the browser process is shared.
@@ -195,7 +202,7 @@ describe('SSH Manager in Chromium', () => {
       writeFileSync(path, '<meta charset="utf-8">' + frames.join(''))
       const start = performance.now()
       const result = execFileSync(chrome, [
-        '--headless', '--disable-background-networking', '--no-first-run', '--disable-extensions',
+        '--headless', '--disable-gpu', '--disable-background-networking', '--no-first-run', '--disable-extensions',
         '--user-data-dir=' + join(dir, 'profile'), '--virtual-time-budget=3000',
         '--dump-dom', pathToFileURL(path).href
       ], { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] })

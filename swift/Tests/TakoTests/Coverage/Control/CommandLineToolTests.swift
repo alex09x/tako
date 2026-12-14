@@ -71,6 +71,21 @@ struct CommandLineToolTests {
         }
     }
 
+    @Test func shortLauncherCoexistsWithLegacyLinkAndLeavesForeignCommandsAlone() throws {
+        let bin = try temp(), apps = try temp()
+        defer { for d in [bin, apps] { try? FileManager.default.removeItem(atPath: d) } }
+        let bundled = try app(apps, "Tako", id: "com.tako-core.terminal")
+        let launcher = (bundled as NSString).deletingLastPathComponent + "/Tako"
+        let fm = FileManager.default
+        try fm.createSymbolicLink(atPath: launcher, withDestinationPath: "/bin/echo")
+        #expect(CommandLineTool.install(bundled: bundled, directories: [bin]) == bin + "/takoctl")
+        #expect(try fm.destinationOfSymbolicLink(atPath: bin + "/tako") == launcher)
+        try fm.removeItem(atPath: bin + "/tako")
+        try fm.createSymbolicLink(atPath: bin + "/tako", withDestinationPath: "/bin/cat")
+        _ = CommandLineTool.install(bundled: bundled, directories: [bin])
+        #expect(try fm.destinationOfSymbolicLink(atPath: bin + "/tako") == "/bin/cat")
+    }
+
     @Test func installLinksIntoWritableDirectoryAndReplacesTakoLink() throws {
         let bin = try temp(), apps = try temp()
         defer { try? FileManager.default.removeItem(atPath: bin); try? FileManager.default.removeItem(atPath: apps) }
