@@ -249,7 +249,7 @@ struct TerminalSettingsEffectTests {
         let configFile = KeybindConfigFile(configPath: configPath)
 
         let allSettings = TerminalSettingRegistry.allSettings
-        #expect(allSettings.count == 43)
+        #expect(allSettings.count == 44)
 
         for setting in allSettings {
             let defaultValue = setting.type.defaultStringValue
@@ -319,7 +319,8 @@ struct TerminalSettingsEffectTests {
 
     @Test func allSettingsInRegistryAreKnownAndHaveDefaults() {
         let all = TerminalSettingRegistry.allSettings
-        #expect(all.count == 43)
+        #expect(all.count == 44)
+        #expect(all.first { $0.id == "sidebar-server-icon" }?.type.defaultStringValue == "rack")
         #expect(Set(all.map(\.id)).count == all.count)
 
         for setting in all {
