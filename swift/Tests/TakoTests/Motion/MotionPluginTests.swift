@@ -10,6 +10,8 @@ import Testing
 
 extension MotionCensusTests {
     static let pluginSites: [Site] = [
+        Site(file: "RemoteSessionLifecycle.swift", code: "Task.sleep(for: .milliseconds(20))",
+             what: "wait for the SSH client exit status before deciding whether to reconnect", coveredBy: [notMotion]),
         Site(file: "RemoteSessions.swift", code: "Task.sleep(for: interval(next))",
              what: "poll the SSH session list until the user hides the host",
              coveredBy: ["refreshTracksChangesAndHideStopsRequests"]),
