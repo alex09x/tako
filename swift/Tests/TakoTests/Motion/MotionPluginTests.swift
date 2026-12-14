@@ -10,6 +10,9 @@ import Testing
 
 extension MotionCensusTests {
     static let pluginSites: [Site] = [
+        Site(file: "RemoteSessions.swift", code: "Task.sleep(for: interval(next))",
+             what: "poll the SSH session list until the user hides the host",
+             coveredBy: ["refreshTracksChangesAndHideStopsRequests"]),
         Site(file: "TerminalLeader.swift", code: "Task.sleep(for: .milliseconds(delay))",
              what: "wait before displaying the leader hints", coveredBy: [delayedAction]),
         Site(file: "TerminalLeader.swift", code: "Task.sleep(for: .milliseconds(ms))",
