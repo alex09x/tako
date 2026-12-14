@@ -80,6 +80,7 @@ extension SessionSidebarView {
         }
         newWorkspace.identifier = .init("SessionSidebarNewWorkspace")
         menu.addItem(newWorkspace)
+        RemoteSessions.shared.addMenuItems(to: menu, in: window)
         return menu
     }
 

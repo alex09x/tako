@@ -17,17 +17,66 @@ fn sum(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
 }
 
+fn platform(system: &str) -> Result<&'static str> {
+    match system {
+        "Linux x86_64" => Ok("linux-x86_64"),
+        "Linux aarch64" | "Linux arm64" => Ok("linux-arm64"),
+        "Darwin arm64" => Ok("macos-arm64"),
+        _ => Err("Supported servers: Linux x86_64, Linux arm64 and macOS arm64".into()),
+    }
+}
+
+fn parse_probe(text: &str) -> Result<Value> {
+    let mut lines = text.lines();
+    let target = platform(lines.next().unwrap_or(""))?;
+    let installed = match (lines.next(), lines.next()) {
+        (Some("ready"), None) => true,
+        (Some("missing"), None) => false,
+        (Some("conflict"), None) => {
+            return Err(
+                "Incomplete installation in ~/.local/bin. Existing files were left untouched."
+                    .into(),
+            );
+        }
+        _ => return Err("Unexpected SSH response. Check remote shell startup output.".into()),
+    };
+    let pin: Value = serde_json::from_str(include_str!("../../../packaging/remote-tools.json"))
+        .map_err(error)?;
+    if !pin["platforms"][target].is_object() {
+        return Err("Missing host package".into());
+    }
+    Ok(json!({"target":target,"installed":installed,"version":pin["version"]}))
+}
+
+pub fn probe(host: &str) -> Result<Value> {
+    let command = r#"sh -c 'set -eu
+uname -sm
+a="$HOME/.local/bin/tako"
+b="$HOME/.local/bin/tako-session"
+if test -f "$a" && test -x "$a" && test -f "$b" && test -x "$b"; then
+  echo ready
+elif test -e "$a" || test -L "$a" || test -e "$b" || test -L "$b"; then
+  echo conflict
+else
+  echo missing
+fi'"#;
+    let output = ssh(host)?.arg(command).output().map_err(error)?;
+    if !output.status.success() {
+        let detail = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "SSH failed. {}",
+            detail.lines().last().unwrap_or("Check host and SSH keys.")
+        ));
+    }
+    parse_probe(std::str::from_utf8(&output.stdout).map_err(error)?)
+}
+
 pub fn install(host: &str, files: &[&str]) -> Result<Value> {
     let output = ssh(host)?.arg("uname -sm").output().map_err(error)?;
     if !output.status.success() {
         return Err("SSH platform probe failed".into());
     }
-    let target = match output.stdout.trim_ascii() {
-        b"Linux x86_64" => "linux-x86_64",
-        b"Linux aarch64" | b"Linux arm64" => "linux-arm64",
-        b"Darwin arm64" => "macos-arm64",
-        _ => return Err("expected Linux x86_64, Linux arm64 or macOS arm64".into()),
-    };
+    let target = platform(std::str::from_utf8(output.stdout.trim_ascii()).map_err(error)?)?;
     let (cli, runtime) = match files {
         [] => {
             let exe = std::env::current_exe().map_err(error)?;
@@ -109,4 +158,30 @@ rmdir {tmp}'"#
         let _=ssh(host)?.arg(format!(r#"sh -c 'cd "$HOME/.local/bin/{tmp}" || exit; rm -f tako tako-session; cd ..; rmdir {tmp}'"#)).status();
     }
     result
+}
+
+#[test]
+fn probe_distinguishes_missing_tools_from_bad_connections() {
+    for (system, target) in [
+        ("Linux x86_64", "linux-x86_64"),
+        ("Linux aarch64", "linux-arm64"),
+        ("Linux arm64", "linux-arm64"),
+        ("Darwin arm64", "macos-arm64"),
+    ] {
+        let missing = parse_probe(&format!("{system}\nmissing\n")).unwrap();
+        assert_eq!(missing["target"], target);
+        assert_eq!(missing["installed"], false);
+        assert_eq!(
+            parse_probe(&format!("{system}\nready\n")).unwrap()["installed"],
+            true
+        );
+    }
+    for invalid in [
+        "",
+        "Linux x86_64\nconflict",
+        "Linux x86_64\nmissing\nbanner",
+        "Darwin x86_64\nmissing",
+    ] {
+        assert!(parse_probe(invalid).is_err());
+    }
 }

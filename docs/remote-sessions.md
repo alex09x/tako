@@ -101,14 +101,30 @@ Use `tako server start|status|stop` for the local broker. A request starts
 the broker if it is down. Stopping it disconnects clients but leaves shells
 alive. A snapshot is plain text, limited to 174762 UTF-8 bytes.
 
-In SSH Manager press Sessions, confirm the SSH address and use the remote
-section in the left sidebar. After each refresh the sidebar waits three
+Open the **+** menu at the top of the session sidebar.
+Choose **Add Remote Server** to list sessions, or **New Remote Session**
+to start a shell. Enter an SSH alias, `user@host:2222` or `user@[::1]:2222`.
+**New Session** and ⌘T still create local terminals. Local rows keep their
+existing layout. Only remote servers get a separate section.
+
+Tako checks the host with `tako server probe HOST`. When both host tools
+are absent, the dialog offers the matching package. Cancel leaves the host
+unchanged. A partial installation or an SSH failure does not trigger an install.
+The remote session list appears only after the server answers a TRP handshake
+and reports an available runtime. Use **Manage Servers** to disconnect or
+forget an address. Neither action kills remote processes. A saved address
+requires an explicit connection after relaunch.
+
+The SSH Manager plugin still offers an ordinary SSH terminal through
+**Connect**. Its **Sessions** action uses the same server checks as the
+native menu. After each refresh the sidebar waits three
 seconds before querying again, or fifteen seconds after a failure. Use the
 refresh button to check immediately. Plus creates a new login
 shell. Clicking a session requests an exclusive attach. The sidebar uses
 non-interactive SSH and requires an already trusted host and working keys.
 Hiding the host cancels refresh and leaves sessions running. Host selections
-last until app exit. The sidebar and tabs opened from it ask OpenSSH to
+last until app exit. Saved addresses persist without credentials.
+The sidebar and tabs opened from it ask OpenSSH to
 reuse a connection to the same destination. Each channel owns its own TRP
 stream namespace. Use `tako --share-ssh remote list HOST` to opt in from
 the command line. The SSH master stays available for 30 seconds after the

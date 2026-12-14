@@ -80,5 +80,7 @@ struct CanvasOverlayRegressionTests {
         #expect(menu.items.contains { $0.title == "New Session" })
         #expect(menu.items.contains { $0.title == "New Terminal to the Right" })
         #expect(menu.items.contains { $0.title == "New Workspace" })
+        #expect(menu.items.contains { $0.identifier?.rawValue == "AddRemoteServer" })
+        #expect(menu.items.contains { $0.title.hasPrefix("New Remote Session") })
     }
 }

@@ -18,8 +18,13 @@ fn dispatch(argv: &[String]) -> Option<ExitCode> {
         ["--json", rest @ ..] => (true, rest),
         other => (false, other),
     };
-    if let ["server", "install", host, files @ ..] = args {
-        return Some(match install::install(host, files) {
+    if let ["server", action @ ("install" | "probe"), host, files @ ..] = args {
+        let result = match *action {
+            "probe" if files.is_empty() => install::probe(host),
+            "probe" => Err("expected server probe HOST".into()),
+            _ => install::install(host, files),
+        };
+        return Some(match result {
             Ok(result) => {
                 if json {
                     println!("{}", serde_json::json!({"ok":true,"result":result}));
@@ -65,7 +70,7 @@ pub fn entry(args: Vec<String>) -> ExitCode {
     }
     if let [flag, port, cmd, ..] = argv
         && flag == "--ssh-port"
-        && (cmd == "remote" || cmd == "connect")
+        && (cmd == "remote" || cmd == "connect" || cmd == "server")
     {
         // Entry runs before starting any threads.
         unsafe {
@@ -78,7 +83,7 @@ pub fn entry(args: Vec<String>) -> ExitCode {
         .is_some_and(|v| v == "tako");
     if unified && (argv.is_empty() || matches!(argv[0].as_str(), "help" | "--help" | "-h")) {
         println!(
-            "tako · terminal and remote sessions\n{HELP}\n  tako server install HOST [CLI_PATH SESSION_PATH]\n{}",
+            "tako · terminal and remote sessions\n{HELP}\n  tako server probe HOST\n  tako server install HOST [CLI_PATH SESSION_PATH]\n{}",
             crate::USAGE
         );
         return ExitCode::SUCCESS;
