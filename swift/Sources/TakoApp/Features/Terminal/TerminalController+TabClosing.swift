@@ -44,6 +44,7 @@ extension TerminalController {
             }
         }
 
+        if tabGroup.visibleWindows.count == 1 { Self.prepareWorkspaceHandoff(closing: [window]) }
         window.close()
     }
 

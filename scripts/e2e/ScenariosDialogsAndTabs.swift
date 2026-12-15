@@ -364,6 +364,8 @@ func runWorkspaceCloseAndDeleteScenario(_ d: Driver) throws {
         throw Failure("closing the temporary workspace's only tab did not return to the original workspace: alive=\(alive), current=\(current), focused=\(focused), original=\(original), tree=\(beforeClose), workspaces=\(workspacesBeforeClose)")
     }
 
+    try d.deleteEmptyWorkspaceFromSidebar(workspaceName, keeping: original)
+    _ = try d.exec("\(ctl) workspace create \(workspaceName)")
     _ = try d.exec("\(ctl) workspace switch \(workspaceName)")
     guard d.wait(for: { (try? d.focusedPaneId()) != nil && (try? d.focusedPaneId()) != original }, timeout: 5),
           let moved = try d.focusedPaneId() else { throw Failure("temporary workspace did not create its terminal") }

@@ -114,5 +114,10 @@ struct SidebarWorkspaceActionsTests {
         for id in ["SidebarWorkspaceAdd-\(key)", "SidebarWorkspaceMore-\(key)", "SidebarWorkspaceColorDot-\(key)"] {
             #expect(find(id, in: content) != nil, "\(id) is missing")
         }
+        let more = try #require(find("SidebarWorkspaceMore-\(key)", in: content) as? FloatingActionButtonNSView)
+        let menu = try #require(more.menuProvider?())
+        #expect(menu.items.contains { $0.identifier?.rawValue == "SidebarWorkspaceDelete" })
+        let add = try #require(find("SidebarWorkspaceAdd-\(key)", in: content) as? FloatingActionButtonNSView)
+        #expect(add.menuProvider == nil)
     }
 }

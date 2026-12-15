@@ -117,7 +117,13 @@ extension SessionSidebarStore {
     func createNewTab(inWorkspace workspaceId: UUID, around window: NSWindow?,
                       workspaceStore: WorkspaceStore = .shared) {
         if workspaceStore.activeWorkspaceId != workspaceId {
+            let existing = Set(Tako.CustomTabGroup.allGroups.flatMap(\.windows).map(ObjectIdentifier.init))
             selectWorkspace(workspaceId, in: window, workspaceStore: workspaceStore)
+            // Switching to an empty workspace can create its first tab synchronously.
+            if Tako.CustomTabGroup.allGroups.flatMap(\.windows).contains(where: {
+                !existing.contains(ObjectIdentifier($0)) &&
+                    workspaceStore.workspace(forTab: $0.stableTabIdentifier)?.id == workspaceId
+            }) { return }
         }
         createNewTab(in: NSApp?.keyWindow ?? window)
     }

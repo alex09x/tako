@@ -25,9 +25,10 @@ struct SessionSidebarWorkspaceHeaderView: View {
 
     private var idKey: String { group.id.uuidString.lowercased() }
 
-    private func icon(_ text: String, id: String, label: String, run: @escaping () -> Void) -> some View {
+    private func icon(_ text: String, id: String, label: String, menu: (() -> NSMenu?)? = nil,
+                      run: @escaping () -> Void) -> some View {
         SidebarHeaderActionButton(identifier: id, label: label, value: "", helpText: label, isActive: false,
-                                  action: run) { hover in
+                                  action: run, menu: menu) { hover in
             Text(text)
                 .font(Font(T.monoFont(size: 13, weight: .regular)))
                 .foregroundColor(Color(nsColor: hover ? T.textActive : T.dim))
@@ -67,15 +68,18 @@ struct SessionSidebarWorkspaceHeaderView: View {
                         }
                     }
 
-                Text(chrome.headingUppercased ? group.name.uppercased() : group.name)
-                    .font(Font(chrome.headingFont))
-                    .tracking(chrome.headingTracking)
-                    .foregroundColor(Color(nsColor: chrome.headingColor))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .layoutPriority(1)
-
-                Spacer(minLength: 4)
+                // A click on a control must never select an empty workspace.
+                HStack(spacing: 0) {
+                    Text(chrome.headingUppercased ? group.name.uppercased() : group.name)
+                        .font(Font(chrome.headingFont))
+                        .tracking(chrome.headingTracking)
+                        .foregroundColor(Color(nsColor: chrome.headingColor))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 4)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onSelectWorkspace)
 
                 ZStack(alignment: .trailing) {
                 HStack(spacing: 6) {
@@ -102,18 +106,16 @@ struct SessionSidebarWorkspaceHeaderView: View {
                     HStack(spacing: 1) {
                         icon("+", id: "SidebarWorkspaceAdd-\(idKey)", label: "New Session Here", run: actions.newSession)
                         let more = "SidebarWorkspaceMore-\(idKey)"
-                        icon("⋯", id: more, label: "More") {
+                        icon("⋯", id: more, label: "More", menu: { actions.menu() }) {
                             guard let anchor = SidebarWorkspaceActions.anchor(more, in: actions.window) else { return }
                             SidebarWorkspaceActions.popUp(actions.menu(), under: anchor)
                         }
                     }
-                    .frame(height: 13)
+                    .fixedSize()
                     .opacity(hovering ? 1 : 0)
                 }
                 }
             }
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onSelectWorkspace)
         }
         .onHover { hovering = $0 }
         .frame(height: grid.height)

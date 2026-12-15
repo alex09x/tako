@@ -35,6 +35,37 @@ struct WorkspaceCloseAndDeleteTests {
         #expect(Tako.CustomTabGroup.existingGroup(for: window) == nil)
     }
 
+    @Test(arguments: [true, false])
+    func lastTabHandsOffBeforeItsWindowCloses(grouped: Bool) throws {
+        let store = WorkspaceStore.shared
+        store.resetForTesting()
+        let (controller, closing) = TerminalTestSupport.loaded()
+        let (other, survivor) = TerminalTestSupport.loaded()
+        defer {
+            TerminalTestSupport.tearDown(controller, closing)
+            TerminalTestSupport.tearDown(other, survivor)
+            store.resetForTesting()
+        }
+        let destination = store.activeWorkspaceId
+        let active = store.createWorkspace(name: "Scratch")
+        _ = Tako.CustomTabGroup.group(for: survivor)
+        if grouped { Tako.CustomTabGroup.join(closing, to: survivor, select: false) }
+        else { _ = Tako.CustomTabGroup.group(for: closing) }
+        store.assignTab(tabIdentifier: survivor.stableTabIdentifier, to: destination)
+        store.assignTab(tabIdentifier: closing.stableTabIdentifier, to: active.id)
+        store.switchWorkspace(to: active.id)
+        closing.orderFrontRegardless()
+        let observer = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: closing, queue: nil
+        ) { _ in
+            MainActor.assumeIsolated { #expect(store.activeWorkspaceId == destination) }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        controller.closeTabImmediately()
+        #expect(store.activeWorkspaceId == destination)
+        #expect(!Tako.CustomTabGroup.isClosed(survivor))
+    }
+
     @Test func transientlyHiddenLiveWindowDoesNotQuitTheApplication() {
         let store = WorkspaceStore.shared
         store.resetForTesting()

@@ -11,6 +11,42 @@ import AppKit
 import ApplicationServices
 
 extension Driver {
+    func deleteEmptyWorkspaceFromSidebar(_ name: String, keeping original: String) throws {
+        let identifier = "SessionSidebarWorkspace-" + name
+        guard wait(for: { self.element(withIdentifier: identifier) != nil }, timeout: 5),
+              let row = element(withIdentifier: identifier), let frame = axFrame(row) else {
+            throw Failure("missing empty workspace \(name)")
+        }
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        try requireAXOwnedTarget(at: point)
+        guard let move = CGEvent(mouseEventSource: source, mouseType: .mouseMoved,
+                                 mouseCursorPosition: point, mouseButton: .left) else {
+            throw Failure("cannot hover the workspace")
+        }
+        move.post(tap: .cghidEventTap)
+        func more() -> AXUIElement? {
+            guard let root = activeWindow() else { return nil }
+            return descendants(of: root, role: kAXButtonRole as String).first { button in
+                let id: String = attribute(button, "AXIdentifier") ?? ""
+                return id.hasPrefix("SidebarWorkspaceMore-") && axFrame(button).map { frame.contains(CGPoint(x: $0.midX, y: $0.midY)) } == true
+            }
+        }
+        guard wait(for: { more() != nil }, timeout: 5), let button = more() else {
+            throw Failure("no More button on the empty workspace")
+        }
+        try clickElement(button)
+        guard wait(for: { self.element(withIdentifier: "SidebarWorkspaceDelete") != nil }, timeout: 4),
+              let delete = element(withIdentifier: "SidebarWorkspaceDelete"),
+              attribute(delete, kAXEnabledAttribute) as Bool? == true else {
+            throw Failure("More did not offer Delete Workspace")
+        }
+        try clickElement(delete)
+        guard wait(for: {
+            guard let list = try? self.workspaceList() else { return false }
+            return !list.contains { $0["name"] as? String == name } && (try? self.focusedPaneId()) == original
+        }, timeout: 5) else { throw Failure("workspace survived deletion or focus changed") }
+    }
+
     func clickWorkspacePill(in window: AXUIElement? = nil) throws {
         if let window { _ = AXUIElementPerformAction(window, kAXRaiseAction as CFString) }
         if let root = window ?? activeWindow(),

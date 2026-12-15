@@ -32,6 +32,7 @@ extension TerminalController {
         }
 
         registerUndoForCloseWindow()
+        Self.prepareWorkspaceHandoff(closing: windows)
 
         windows.forEach { window in
             if let controller = window.windowController as? TerminalController {
@@ -44,6 +45,26 @@ extension TerminalController {
         if let workspace = AppDelegate.workspaceToResume(store: .shared, windows: Tako.CustomTabGroup.allGroups.flatMap(\.windows)) {
             WorkspaceStore.shared.switchWorkspace(to: workspace)
         }
+    }
+
+    /// Put the returning workspace behind the outgoing window before the
+    /// workspace observer orders out inactive tabs. Never create a new shell.
+    static func prepareWorkspaceHandoff(closing: [NSWindow]) {
+        let store = WorkspaceStore.shared
+        guard !SurfaceSession.appIsDetaching, store.workspaceSwitchDepth == 0,
+              !store.suppressEmptyWorkspaceCreation,
+              let front = closing.first(where: { $0.isVisible && !$0.isMiniaturized }) else { return }
+        let remaining = Tako.CustomTabGroup.allGroups.flatMap(\.windows).filter {
+            !closing.contains($0) && !Tako.CustomTabGroup.isClosed($0)
+        }
+        guard let id = AppDelegate.workspaceToResume(store: store, windows: remaining),
+              let workspace = store.workspace(for: id) else { return }
+        let candidates = remaining.filter { workspace.tabIdentifiers.contains($0.stableTabIdentifier) }
+        if let target = candidates.first(where: { $0.stableTabIdentifier == workspace.activeTabIdentifier }) ?? candidates.first,
+           !Tako.CustomTabGroup.suppressWindowOrderingForTesting, !target.isMiniaturized {
+            target.order(.below, relativeTo: front.windowNumber)
+        }
+        store.switchWorkspace(to: id)
     }
 
     /// Hidden tabs in other workspaces are still open terminal windows.
