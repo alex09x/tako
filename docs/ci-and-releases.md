@@ -24,6 +24,13 @@ all 32 isolated persistence scenarios, the iOS surface suite and the iOS SSH
 scenarios/walkthrough with its existing coverage gate. A workflow definition is not proof of execution:
 inspect the run's test counts, failures and hardware-specific skips.
 
+`scripts/ci_plan.py` chooses the stages in a short Linux job before any Mac
+starts. A push to main runs nothing when a pull request run of the same commit
+passed every Mac stage with the same files. The iOS stages run in a pull request that changes the
+iOS app, its tests, the pinned `tako-core` release or the CI scripts, and in
+every pull request from a `release/` branch. Manual and release runs are full,
+and so is any run whose history or changed files cannot be read.
+
 Checkout is pinned to the event commit (or an explicitly supplied source
 commit), so retrying a pull-request run cannot silently test a newer branch.
 The Swift job captures process stacks and fails after three minutes without

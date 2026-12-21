@@ -26,16 +26,48 @@ on:
 
 permissions:
   contents: read
+  # Reads the pull request runs of a commit pushed to main (ci_plan.py).
+  actions: read
 
 concurrency:
   group: hosted-macos-ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.source_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    # Nothing on main for a commit its pull request already tested, and the
+    # iOS stages only for a change that can reach them (scripts/ci_plan.py).
+    if: ${{ github.event.repository.visibility == 'public' && github.event.repository.private == false }}
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      tests: ${{ steps.plan.outputs.tests }}
+    steps:
+      # The plan itself, from the commit that has this workflow: a named older
+      # source may not have the script, and runs in full anyway.
+      - name: Checkout the plan
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Choose the stages
+        id: plan
+        # Named bash sets pipefail: a failed plan must fail this job.
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: python3 scripts/ci_plan.py --output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+
   prebuilt:
     # One neutral app/CLI/runtime and native runner, bound to the resolved
     # source and the producer's actual SDK/toolchain. Consumers verify it.
-    if: ${{ github.event.repository.visibility == 'public' && github.event.repository.private == false }}
+    needs: plan
+    if: ${{ needs.plan.outputs.run == 'true' }}
     name: Shared native test build (macOS arm64)
     runs-on: macos-26
     timeout-minutes: 120
@@ -129,7 +161,8 @@ jobs:
   ui-build:
     # The macOS UI test runner and its host, built once beside the shared
     # build; each macos-ui-tests shard runs them without building.
-    if: ${{ github.event.repository.visibility == 'public' && github.event.repository.private == false }}
+    needs: plan
+    if: ${{ needs.plan.outputs.run == 'true' }}
     name: UI test build (macOS arm64)
     runs-on: macos-26
     timeout-minutes: 60
@@ -209,8 +242,8 @@ jobs:
     # Standard public-repository arm64 runners only; no LAN or signing keys.
     # A failed native producer must not suppress the independent CLI,
     # Python, Swift and iOS results. Native consumers fail closed below.
-    if: ${{ !cancelled() && github.event.repository.visibility == 'public' && github.event.repository.private == false }}
-    needs: prebuilt
+    if: ${{ !cancelled() && needs.plan.outputs.run == 'true' }}
+    needs: [plan, prebuilt]
     name: ${{ matrix.stage }} ${{ matrix.shard && format('{0}/{1}', matrix.shard, matrix.shards) || '' }} (macOS arm64)
     runs-on: macos-26
     timeout-minutes: ${{ matrix.stage == 'persist-e2e-tests' && 180 || 120 }}
@@ -218,41 +251,10 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        # Longest first, by the job times of run 46196611848: with at most
-        # five macOS jobs at once, a long stage started last sets the wall
-        # time (swift-tests started at minute 37 when it was listed after
-        # the shards). Ordering is a scheduling hint; the concurrency bound
-        # and complete accounting stay fixed.
-        # The UI, persistence and e2e sets are sharded by measured time
-        # (scripts/uitest_shards.py, scripts/e2e_shards.py); each shard
-        # checks that it ran exactly what it was dealt.
+        # scripts/ci_plan.py lists the stages, their shards and their order.
         # The macOS UI shards are their own job (ui-tests), released by
         # ui-build alone.
-        include:
-          - stage: ios-simtest
-          - stage: swift-tests
-          - stage: macapp-e2e-shard
-            shard: 1
-            shards: 4
-          - stage: macapp-e2e-shard
-            shard: 2
-            shards: 4
-          - stage: macapp-e2e-shard
-            shard: 3
-            shards: 4
-          - stage: macapp-e2e-shard
-            shard: 4
-            shards: 4
-          - stage: persist-e2e-tests
-            shard: 1
-            shards: 2
-          - stage: persist-e2e-tests
-            shard: 2
-            shards: 2
-          - stage: ios-unit-tests
-          - stage: macapp-tests
-          - stage: cli-tests
-          - stage: python-tests
+        include: ${{ fromJSON(needs.plan.outputs.tests) }}
     env:
       CARGO_BUILD_JOBS: "2"
       RUST_TEST_THREADS: "2"
@@ -471,8 +473,8 @@ jobs:
     # Entered even when ui-build failed, so each shard fails as a check of
     # its own (a skipped check would not block a merge); its first step
     # refuses to go on without ui-build's products of this commit.
-    if: ${{ !cancelled() && github.event.repository.visibility == 'public' && github.event.repository.private == false }}
-    needs: ui-build
+    if: ${{ !cancelled() && needs.plan.outputs.run == 'true' }}
+    needs: [plan, ui-build]
     name: macos-ui-tests ${{ matrix.shard }}/3 (macOS arm64)
     runs-on: macos-26
     timeout-minutes: 90

@@ -91,6 +91,7 @@ jobs:
     needs: source
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/ci.yml
     with:
       source_ref: ${{ needs.source.outputs.sha }}
