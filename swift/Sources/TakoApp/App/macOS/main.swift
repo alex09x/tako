@@ -8,6 +8,12 @@ import AppKit
 import Cocoa
 import TakoKit
 
+// The background process that keeps the sessions under Tako's permissions. It
+// has no window and must not reach AppKit or the app's state.
+if CommandLine.arguments.dropFirst().first == ServerHost.argument {
+    ServerHost.run(broker: CommandLine.arguments.dropFirst(2).first.flatMap { pid_t($0) })
+}
+
 // The Homebrew link points to the GUI executable. Forward subcommands before
 // AppKit starts, leaving Finder launches, +actions and GUI flags untouched.
 private let routeToCLI: Bool = {

@@ -60,6 +60,12 @@ The file check opens and closes directory handles without reading file names
 or contents. Results apply to Tako and each tested folder; they do not establish
 Full Disk Access or access for every terminal program.
 
+Programs in your terminals use the file access given to Tako. That also holds for
+sessions that keep running after Tako quits: a small process of the same app,
+**Tako Server** in `ps`, stays with them and ends with the last one. Sessions opened
+before Tako 0.3.2 do not have it. Close and open them again if macOS refuses them a
+folder that Tako may read.
+
 Microphone and screen requests use system consent APIs without recording.
 Permissions without a public status API remain managed in macOS Settings.
 

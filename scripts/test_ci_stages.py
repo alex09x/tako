@@ -28,6 +28,7 @@ STUBS = {
     "prebuilt.py": STUB_PY + 'print("prebuilt: installed stand-in")\n',
     "build-macapp.py": STUB_PY + 'print("built stand-in")\n',
     "selftest-macapp.sh": '#!/bin/bash\necho "selftest-macapp.sh $*" >> target/calls.log\necho "macapp self-test: ok"\n',
+    "server-host-check.py": STUB_PY + 'print("server host: ok")\n',
     "session_runtime.py": STUB_PY + 'print("/tmp/legacy-runtime")\n',
     # The persistence runner stand-in prints a result for each scenario it
     # is given, except the one named by STUB_SKIP.
@@ -109,6 +110,7 @@ class CiStageTests(unittest.TestCase):
         r, calls = self.run_stage("macapp-tests")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue([c for c in calls if c.startswith("build-macapp.py")], calls)
+        self.assertEqual([c for c in calls if c.startswith("server-host-check.py")], ["server-host-check.py target/macapp-ci/Tako.app"])
         self.assertFalse([c for c in calls if c.startswith("prebuilt.py")], calls)
 
     def shard_runs(self, calls):

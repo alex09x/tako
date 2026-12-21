@@ -5,6 +5,8 @@
 // Project: https://github.com/alex09x/tako
 // SPDX-License-Identifier: MIT
 
+#[cfg(target_os = "macos")]
+mod anchor;
 mod install;
 mod pane;
 mod signals;
@@ -60,6 +62,10 @@ fn dispatch(argv: &[String]) -> Option<ExitCode> {
 
 pub fn entry(args: Vec<String>) -> ExitCode {
     let mut argv = &args[1..];
+    #[cfg(target_os = "macos")]
+    if let Some(may_replace) = anchor::role(argv) {
+        anchor::ensure(may_replace);
+    }
     if let [cmd, name, shell @ ..] = argv
         && cmd == "__local-pane"
     {

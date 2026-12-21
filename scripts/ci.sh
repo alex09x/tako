@@ -171,6 +171,8 @@ PY
             ci_app_build macapp-build
             ci_logged "$stage" env APP="$TAKO_APP_DIR/Tako.app" ./scripts/selftest-macapp.sh
             ci_require "$stage" '^macapp self-test: ok$'
+            ci_logged server-host python3 scripts/server-host-check.py "$TAKO_APP_DIR/Tako.app"
+            ci_require server-host '^server host: ok$'
             ;;
         macapp-e2e-tests)
             export TAKO_WITH_ZMX=1 TAKO_BUNDLE_ID=com.tako-core.terminal.e2e
