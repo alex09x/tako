@@ -132,11 +132,13 @@ struct FloatingPaneHeaderView: View {
                 // ring, title 12/500, directory 11. The ring's left inset equals
                 // its top inset (owner, 2026-11-23) rather than the reference's 10.
                 HStack(spacing: 7) {
-                    SidebarStatusLayerView(state: headerState, ringCenter: nil, cornerRadius: 0,
-                                           reduceMotion: animationState.reduceMotion,
-                                           paused: animationState.isTimelinePaused, pulses: crab.live?.pulses ?? 0,
-                                           ringOnly: Self.ringSize, palette: Tako.tabStatusPalette(surface: surfaceView))
-                        .frame(width: Self.ringSize, height: Self.ringSize)
+                    if animationState.statusShown {
+                        SidebarStatusLayerView(state: headerState, ringCenter: nil, cornerRadius: 0,
+                                               reduceMotion: animationState.reduceMotion,
+                                               paused: animationState.isTimelinePaused, pulses: crab.live?.pulses ?? 0,
+                                               ringOnly: Self.ringSize, palette: Tako.tabStatusPalette(surface: surfaceView))
+                            .frame(width: Self.ringSize, height: Self.ringSize)
+                    }
 
                     if case .progress(let fraction) = headerState {
                         Text("\(Int((fraction * 100).rounded()))%")

@@ -37,6 +37,8 @@ struct SessionSidebarRowView: View {
     var textSize: SidebarTextSize = .standard
     var secondaryText: SidebarSecondaryText = .standard
     var pluginLayout: SidebarPlugin.Layout? = nil
+    /// `status-show`, read when the row is built so a change draws it again.
+    var showsStatus = LivingAnimationState.shared.statusShown
     private var m: SidebarRowMetrics { .of(style, textScale: textSize.scale) }
 
     @ObservedObject var store = SessionSidebarStore.shared
@@ -145,7 +147,8 @@ struct SessionSidebarRowView: View {
         let radius = pluginLayout?.radius.map { CGFloat($0) } ?? shape.rowRadius
         let vPad = m.rowVerticalPadding
         let glowBacking: NSColor = isTabActive ? T.surfaceActive : (isNavSelected ? T.surfaceHover : T.body)
-        let second = m.showsSecondLine(for: state) ? sessionSecondLineContent : nil
+        let second = m.showsSecondLine(for: item.surfaceState) ? sessionSecondLineContent : nil
+        let indent = m.secondLineIndent - (showsStatus ? 0 : StatusRingSize.small.rawValue + m.gap)
 
         return VStack(alignment: .leading, spacing: 2) {
             // Line 1: chevron (10pt) -> gap -> ring S=14 -> gap -> title -> timer/"NN%" -> Ø5 unread dot
@@ -165,8 +168,10 @@ struct SessionSidebarRowView: View {
                     Color.clear.frame(width: 12, height: 16)
                 }
 
-                ring(moving: moving, painter: layered ? .rowLayer : .swiftUI)
-                    .help("Status: \(item.status.rawValue)")
+                if showsStatus {
+                    ring(moving: moving, painter: layered ? .rowLayer : .swiftUI)
+                        .help("Status: \(item.status.rawValue)")
+                }
 
                 HStack(spacing: 6) {
                     SidebarRowTitle(item: item, targetWindow: targetWindow, font: m.titleFont, color: sessionTitleColor)
@@ -202,7 +207,7 @@ struct SessionSidebarRowView: View {
             .frame(height: m.titleHeight)
 
             SidebarRenameErrorLine(item: item, targetWindow: targetWindow)
-                .padding(.leading, m.secondLineIndent)
+                .padding(.leading, indent)
 
             // Line 2: under the title (33 pt in the reference = 12 + 7 + 14)
             if !m.inlineSecondLine, let secondLine = second {
@@ -215,12 +220,12 @@ struct SessionSidebarRowView: View {
                     Spacer(minLength: 0)
                 }
                 .frame(height: m.secondLineHeight)
-                .padding(.leading, m.secondLineIndent)
+                .padding(.leading, indent)
             }
 
             if editingItemId == item.id || !(item.userDescription?.isEmpty ?? true) {
                 descriptionSection
-                    .padding(.leading, m.secondLineIndent)
+                    .padding(.leading, indent)
             }
         }
         .padding(.leading, shape.rowLeading)
@@ -307,10 +312,11 @@ struct SessionSidebarRowView: View {
         let paneEffectState: Tako.SurfaceState = (state == .working || state == .failed) ? state : .idle
         let vPad: CGFloat = m.childVerticalPadding + (paneEffectState == .working ? 1 : 0)
         let hPad: CGFloat = m.childHorizontalPadding + (paneEffectState == .working ? 1 : 0)
+        let indent: CGFloat = showsStatus ? 21 : 0
 
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 7) {
-                ring(moving: moving, painter: layered ? .ownLayer : .swiftUI)
+                if showsStatus { ring(moving: moving, painter: layered ? .ownLayer : .swiftUI) }
 
                 SidebarRowTitle(item: item, targetWindow: targetWindow, font: m.childFont,
                                 color: Color(nsColor: state == .offline ? T.faint : T.textInactive))
@@ -344,7 +350,7 @@ struct SessionSidebarRowView: View {
             .frame(height: 15)
 
             SidebarRenameErrorLine(item: item, targetWindow: targetWindow)
-                .padding(.leading, 21)
+                .padding(.leading, indent)
 
             if let pwd = item.paneDirectoryToShow {
                 Text(Tako.formatCompactDirectory(pwd))
@@ -352,7 +358,7 @@ struct SessionSidebarRowView: View {
                     .foregroundColor(Color(nsColor: secondaryText.color))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .padding(.leading, 21)
+                    .padding(.leading, indent)
             }
         }
         .padding(.horizontal, hPad)

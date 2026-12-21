@@ -52,7 +52,7 @@ struct SidebarStatusLayerView: NSViewRepresentable {
         view.configure(.init(state: statusShown ? state : .idle, ringCenter: ringCenter, cornerRadius: cornerRadius,
                              reduceMotion: reduceMotion || !statusAnimates, paused: paused, pulses: statusShown ? pulses : 0,
                              progressInset: progressInset, cometForProgress: cometForProgress,
-                              drawsRing: drawsRing, ringOnly: ringOnly, palette: palette, ringScale: ringScale))
+                             drawsRing: drawsRing && statusShown, ringOnly: ringOnly, palette: palette, ringScale: ringScale))
     }
 }
 
@@ -147,7 +147,7 @@ final class StatusLayerHostView: NSView {
             statusLayer.drawsSurface = false
             statusLayer.geometry = .init(cornerRadius: 0, ringOrigin: .zero)
             let ring = CGRect(x: (bounds.width - 14) / 2, y: (bounds.height - 14) / 2, width: 14, height: 14)
-            statusLayer.apply(state: config.state, in: ring, hideRing: false, reduceMotion: config.reduceMotion,
+            statusLayer.apply(state: config.state, in: ring, hideRing: !config.drawsRing, reduceMotion: config.reduceMotion,
                               paused: config.paused, pulses: pulses, palette: config.palette)
             CATransaction.begin()
             CATransaction.setDisableActions(true)

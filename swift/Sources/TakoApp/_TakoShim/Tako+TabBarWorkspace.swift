@@ -229,7 +229,7 @@ extension Tako.TabBarView {
         statusLayer.apply(
             state: animState.displayedStatus(state),
             in: rect,
-            hideRing: hideRing,
+            hideRing: hideRing || !animState.statusShown,
             reduceMotion: animState.statusRests(reduceMotion: animState.reduceMotion),
             paused: animState.isTimelinePaused,
             allowFrameAnimation: isTabDragging,

@@ -171,13 +171,19 @@ extension SessionSidebarView {
                           value: filterNeedsAttention ? "active" : "\(attentionCount)") {
                 store.setFilterNeedsAttention(!filterNeedsAttention, for: targetWindow)
             } content: {
+                let preferences = DesktopPresentation.shared.preferences
                 HStack(spacing: 6) {
-                    SidebarStatusLayerView(state: .waiting, ringCenter: nil, cornerRadius: 0,
-                                           reduceMotion: Self.headerRingRests(reduceMotion: animState.reduceMotion,
-                                                                              waiting: counts.waiting),
-                                           paused: motionPaused, pulses: 0, ringOnly: 10)
-                        .frame(width: 10, height: 10)
-                    SessionSidebarCountsLabel(counts: counts, preferences: DesktopPresentation.shared.preferences)
+                    if animState.statusShown {
+                        SidebarStatusLayerView(state: .waiting, ringCenter: nil, cornerRadius: 0,
+                                               reduceMotion: Self.headerRingRests(reduceMotion: animState.reduceMotion,
+                                                                                  waiting: counts.waiting),
+                                               paused: motionPaused, pulses: 0, ringOnly: 10)
+                            .frame(width: 10, height: 10)
+                    } else if !preferences.countsWaiting, !preferences.countsErrors, !preferences.countsDone {
+                        // Without the ring and every count the button would be empty.
+                        Text("Needs you")
+                    }
+                    SessionSidebarCountsLabel(counts: counts, preferences: preferences)
                 }
             }
             Spacer(minLength: 0)

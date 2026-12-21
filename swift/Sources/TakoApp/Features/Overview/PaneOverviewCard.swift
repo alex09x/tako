@@ -19,15 +19,18 @@ struct PaneOverviewCard: View, Equatable {
     var now: Date = Date()
     var reduceMotion: Bool = false
     var showsAnimatedEffects: Bool = true
+    /// `status-show`, read when the card is built so a change draws it again.
+    var showsStatus = LivingAnimationState.shared.statusShown
 
     private typealias T = Tako.LivingTokens
 
     static func == (lhs: PaneOverviewCard, rhs: PaneOverviewCard) -> Bool {
         lhs.item == rhs.item && lhs.isSelected == rhs.isSelected && lhs.reduceMotion == rhs.reduceMotion && lhs.now == rhs.now && lhs.showsAnimatedEffects == rhs.showsAnimatedEffects
+            && lhs.showsStatus == rhs.showsStatus
     }
 
     var body: some View {
-        let state = item.surfaceState
+        let state = showsStatus ? item.surfaceState : .idle
         let hasSweepBorder: Bool = {
             if state == .working { return true }
             if case .progress = state { return true }
@@ -43,15 +46,17 @@ struct PaneOverviewCard: View, Equatable {
         VStack(alignment: .leading, spacing: 9) {
             // Row 1 (gap 8): Ring L=18 -> title mono 13 semibold #FAF7F2 -> timer mono 10 #8A7F76 (dim, NOT ember)
             HStack(spacing: 8) {
-                StatusRingView(
-                    state: state,
-                    size: .large,
-                    now: now,
-                    elapsedInState: elapsedInState,
-                    reduceMotion: reduceMotion || !showsAnimatedEffects,
-                    shakeRingOnly: true,
-                    pulses: item.live?.pulses ?? 0
-                )
+                if showsStatus {
+                    StatusRingView(
+                        state: state,
+                        size: .large,
+                        now: now,
+                        elapsedInState: elapsedInState,
+                        reduceMotion: reduceMotion || !showsAnimatedEffects,
+                        shakeRingOnly: true,
+                        pulses: item.live?.pulses ?? 0
+                    )
+                }
 
                 Text(item.title)
                     .font(Font(T.monoFont(size: 13, weight: .bold)))
@@ -68,7 +73,8 @@ struct PaneOverviewCard: View, Equatable {
 
             // Row 2 (gap 7): Status Chip -> statusText mono 10.5 #8A7F76
             HStack(spacing: 7) {
-                if state.isLive, let live = item.live {
+                // Words, not indicators: they stay with status-show off.
+                if item.surfaceState.isLive, let live = item.live {
                     // A live program: its name, Ember-outlined, and where it runs.
                     LiveProgramChip(program: live.program ?? "live")
                     if let place = live.detail ?? item.pwd.map(Tako.formatCompactDirectory) {
@@ -82,7 +88,7 @@ struct PaneOverviewCard: View, Equatable {
                     LivingStatusChipView(status: item.status)
                 }
 
-                if !state.isLive, let text = item.statusText, !text.isEmpty {
+                if !item.surfaceState.isLive, let text = item.statusText, !text.isEmpty {
                     Text(text)
                         .font(Font(T.monoFont(size: 10.5, weight: .regular)))
                         .foregroundColor(Color(nsColor: T.dim))

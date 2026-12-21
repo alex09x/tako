@@ -70,7 +70,7 @@ extension Tako.TabBarView {
         let baseRect = pillRect(for: tab)
         guard baseRect.width > 0 else { return }
 
-        let state = pillSurfaceState(for: tab.window)
+        let state = LivingAnimationState.shared.displayedStatus(pillSurfaceState(for: tab.window))
         let tabKey = ObjectIdentifier(tab.window)
         let shakeDX = stripShake(for: tab, state: state)
         let rect = baseRect.offsetBy(dx: shakeDX, dy: 0)
@@ -149,8 +149,10 @@ extension Tako.TabBarView {
         let fullTitleWidth = Tako.TabText.width(of: rawTitle, font: titleFont)
         let metaText = pillMetaText(for: tab.window)
         let metaWidth = metaText.map { pillMetaWidth($0, style: metaStyle) } ?? 0
-        let titleStartX = rect.minX + 29 + borderInset // (8 + border) + 14 (ring S) + 7 (gap)
-        let availableForTitleAndMeta = rect.width - (29 + borderInset) - (9 + borderInset) - rightExtra
+        // (8 + border) + 14 (ring S) + 7 (gap); the badge takes the ring's place even where none is drawn.
+        let titleInset = 8 + borderInset + (showNumberBadge ? 14 + 7 : ringAdvance)
+        let titleStartX = rect.minX + titleInset
+        let availableForTitleAndMeta = rect.width - titleInset - (9 + borderInset) - rightExtra
         // Keep the percentage visible even when a long command needs truncation.
         let includesMeta: Bool
         if case .progress = state {
@@ -216,7 +218,7 @@ extension Tako.TabBarView {
         }
 
         let hovering = hovered == tab.index
-        let state = pillSurfaceState(for: tab.window)
+        let state = LivingAnimationState.shared.displayedStatus(pillSurfaceState(for: tab.window))
         let shakeDX = stripShake(for: tab, state: state)
         ctx.saveGState()
         defer { ctx.restoreGState() }
@@ -257,7 +259,8 @@ extension Tako.TabBarView {
         let showsClose = (hovering || tab.isActive) && tab.frame.width >= Metrics.compactTabWidth
         // Where there is no ✕, a Claw dot of 5 pt says something is unseen, as on a pill.
         let showsUnreadDot = !showsClose && (hasUnreadInWindow(tab.window) || (state == .failed && !tab.isActive))
-        let textX = slot.maxX + Metrics.contentGap
+        let showsBadge = showingBadges && tab.index < 9 && windows.count > 1
+        let textX = showsBadge ? slot.maxX + Metrics.contentGap : slot.minX + ringAdvance
         let closeWidth = showsClose ? Metrics.closeSize + Metrics.contentGap : (showsUnreadDot ? 5 + Metrics.contentGap : 0)
         let textWidth = tab.frame.maxX - Metrics.tabPaddingRight - closeWidth - textX
         if textWidth > 8 {

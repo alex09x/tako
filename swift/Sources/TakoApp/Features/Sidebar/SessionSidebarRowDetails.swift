@@ -17,7 +17,8 @@ extension SessionSidebarRowView {
 
     var isNavSelected: Bool { selectedIndex == index }
     var isTabActive: Bool { item.isSelected }
-    var state: Tako.SurfaceState { item.surfaceState }
+    /// What the row draws; calm where `status-show = false` hides the status.
+    var state: Tako.SurfaceState { showsStatus ? item.surfaceState : .idle }
     /// The second line's ordinary colour (`sidebar-secondary-text`).
     private var quiet: Color { Color(nsColor: secondaryText.color) }
 
@@ -74,6 +75,8 @@ extension SessionSidebarRowView {
     }
 
     var sessionSecondLineContent: (text: String, color: Color, truncation: Text.TruncationMode)? {
+        // Words, not an indicator: a question or an error is told either way.
+        let state = item.surfaceState
         // §5.5: For waiting session, show the agent question in Claw #FF7A3D instead of path
         if state == .waiting {
             let prompt = item.latestNotification

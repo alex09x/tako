@@ -87,7 +87,7 @@ struct DesktopSettingCopy {
                 section: .quickTerminal),
             "quick-terminal-autohide": .init(title: "Hide when focus moves to another window", section: .quickTerminal),
             "status-show": .init(title: "Show status indicators",
-                detail: "Show status rings, colored borders and error indicators. Turning these off preserves status tracking and history.",
+                detail: "Show status rings, icons and colored borders. Turning this off removes them; status tracking and notifications continue.",
                 section: .status),
             "status-animate": .init(title: "Animate status indicators",
                 detail: "Animate working and waiting indicators. Turn off for static colors. macOS Reduce Motion always keeps them static.",

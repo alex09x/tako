@@ -242,7 +242,7 @@ extension Tako {
                 statusLayer.apply(
                     state: animState.displayedStatus(state),
                     in: statusLayer.drawsSurface ? baseRect : tab.frame,
-                    hideRing: statusLayer.ringContainer.isHidden,
+                    hideRing: statusLayer.ringContainer.isHidden || !animState.statusShown,
                     reduceMotion: animState.statusRests(reduceMotion: animState.reduceMotion),
                     paused: animState.isTimelinePaused,
                     allowFrameAnimation: isTabDragging,
@@ -260,6 +260,13 @@ extension Tako {
             return Metrics.buttonSize * count + Metrics.buttonGap * (count - 1) + Metrics.buttonMarginRight
         }
 
+        /// What a tab's status ring takes before its title, with the gap after
+        /// it: nothing when `status-show = false` leaves no ring to draw.
+        var ringAdvance: CGFloat {
+            guard LivingAnimationState.shared.statusShown else { return 0 }
+            return effectiveTabStyle == .pill ? 14 + 7 : Metrics.crabSize + Metrics.contentGap
+        }
+
         /// Content-sized tabs clamped to 110–220 px, without distributing spare width.
         /// Each tab keeps its own natural width.
         private func naturalWidth(for window: NSWindow) -> CGFloat {
@@ -270,17 +277,17 @@ extension Tako {
                 let titleWidth = TabText.width(of: title, font: titleFont)
                 let metaText = pillMetaText(for: window)
                 let metaExtra = metaText.map { 7 + pillMetaWidth($0, style: pillMetaStyle(for: window)) } ?? 0
-                let state = pillSurfaceState(for: window)
+                let state = LivingAnimationState.shared.displayedStatus(pillSurfaceState(for: window))
                 let rightExtra: CGFloat = isSelected
                     ? (7 + 10)
                     : ((hasUnreadInWindow(window) || state == .failed) ? (7 + 5) : 0)
                 let flexRoom: CGFloat = isSelected ? 12 : (rightExtra > 0 ? 19 : 20.5)
-                let needed = 8 + 14 + 7 + titleWidth + metaExtra + rightExtra + 9 + flexRoom
+                let needed = 8 + ringAdvance + titleWidth + metaExtra + rightExtra + 9 + flexRoom
                 let evenWidth = 2.0 * ((needed / 2.0).rounded())
                 return min(Metrics.maxTabWidth, max(110, evenWidth))
             }
             let title = titleFor(window)
-            var width = Metrics.tabPaddingLeft + Metrics.crabSize + Metrics.contentGap
+            var width = Metrics.tabPaddingLeft + ringAdvance
             width += TabText.width(of: title, font: Fonts.title)
             width += Metrics.tabPaddingRight
             return min(Metrics.maxTabWidth, max(Metrics.minTabWidth, width))

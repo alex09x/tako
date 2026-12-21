@@ -96,7 +96,7 @@ final class LivingAnimationState: ObservableObject {
 
     @Published private(set) var reduceMotion: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     @Published private(set) var isOccludedOrIdle: Bool = false
-    /// `status-show`: false draws every status indicator calm (idle). Tracking,
+    /// `status-show`: false draws no status ring, border or icon. Tracking,
     /// unread and counters are not touched; only what is drawn changes.
     @Published private(set) var statusShown = true
     /// `status-animate`: false draws the same colours without motion.

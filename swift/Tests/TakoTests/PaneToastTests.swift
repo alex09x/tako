@@ -140,7 +140,7 @@ struct PaneToastTests {
         #expect(!toast.headline.contains("exit"), "a program's error showed an exit code: \(toast.headline)")
     }
 
-    /// «status-show = false» calms the rings; notifications are separate and
+    /// «status-show = false» removes the rings; notifications are separate and
     /// still come. Mute still silences a pane.
     @Test func hiddenStatusesStillNotifyAndMuteStillSilences() throws {
         let (controller, window) = TerminalTestSupport.loaded()

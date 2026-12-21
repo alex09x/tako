@@ -97,9 +97,9 @@ private struct FloatingMinimizedCardView: View {
 
     private var needsAttention: Bool {
         guard !isMuted else { return false }
-        let statusAttention = crab.paneStatus == .error
+        let statusAttention = animationState.statusShown && (crab.paneStatus == .error
             || crab.paneStatus == .needsApproval
-            || crab.paneStatus == .waitingForInput
+            || crab.paneStatus == .waitingForInput)
         return unreadCount > 0 || crab.unread || statusAttention
     }
 
@@ -110,7 +110,7 @@ private struct FloatingMinimizedCardView: View {
 
     /// `.pill` takes the window's line; `.pill.errc` a red one; attention keeps Claw.
     private var pillBorderColor: Color {
-        if crab.paneStatus == .error, !isMuted { return Color(nsColor: T.error).opacity(0.6) }
+        if crab.paneStatus == .error, !isMuted, animationState.statusShown { return Color(nsColor: T.error).opacity(0.6) }
         if needsAttention { return Color(nsColor: T.claw).opacity(0.65) }
         return Color(nsColor: T.badge)
     }
@@ -121,11 +121,13 @@ private struct FloatingMinimizedCardView: View {
     var body: some View {
         ZStack {
             HStack(spacing: 8) {
-                SidebarStatusLayerView(state: cardState, ringCenter: nil, cornerRadius: 0,
-                                       reduceMotion: animationState.reduceMotion,
-                                       paused: animationState.isTimelinePaused, pulses: crab.live?.pulses ?? 0,
-                                       ringOnly: 16, palette: Tako.tabStatusPalette(surface: surfaceView))
-                    .frame(width: 16, height: 16)
+                if animationState.statusShown {
+                    SidebarStatusLayerView(state: cardState, ringCenter: nil, cornerRadius: 0,
+                                           reduceMotion: animationState.reduceMotion,
+                                           paused: animationState.isTimelinePaused, pulses: crab.live?.pulses ?? 0,
+                                           ringOnly: 16, palette: Tako.tabStatusPalette(surface: surfaceView))
+                        .frame(width: 16, height: 16)
+                }
 
                 Text(shortTitle)
                     .font(Font(T.monoFont(size: 12, weight: .medium)))

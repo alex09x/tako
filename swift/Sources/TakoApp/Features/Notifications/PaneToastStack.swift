@@ -68,10 +68,12 @@ struct PaneToastRow: View {
 
     private var label: some View {
             HStack(alignment: .top, spacing: 10) {
-                SidebarStatusLayerView(state: toast.state, ringCenter: nil, cornerRadius: 0,
-                                       reduceMotion: true, paused: true, pulses: 0, ringOnly: 11)
-                    .frame(width: 11, height: 11)
-                    .padding(.top, 2)
+                if LivingAnimationState.shared.statusShown {
+                    SidebarStatusLayerView(state: toast.state, ringCenter: nil, cornerRadius: 0,
+                                           reduceMotion: true, paused: true, pulses: 0, ringOnly: 11)
+                        .frame(width: 11, height: 11)
+                        .padding(.top, 2)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(toast.headline)
                         .font(Font(T.monoFont(size: 12, weight: .semibold)))
