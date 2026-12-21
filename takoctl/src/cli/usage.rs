@@ -60,7 +60,8 @@ commands:
   window frame [X Y W H]  print or set its frame, in points from the bottom left
                           (--frame X,Y,W,H says the same)
   window close            close the window and its tabs, asking first as closing by
-                          hand would; the last window needs --force (it quits Tako)
+                          hand would; the last window needs --force where that quits
+                          Tako (quit-after-last-window-closed = true)
   config [list]           every setting: set ones as KEY = VALUE, the rest commented
                           with their default (--filter TEXT)
   config get KEY...       a setting's value (every value of a repeatable one)
@@ -177,7 +178,7 @@ options:
   --window ID             window, session export: the window (ids from window list)
   --state STATE           tab-new, split, run, window new: tiled, floating, maximized, minimized
   --frame X,Y,W,H         window new, window frame, pane frame: the frame
-  --force                 window close: close the last window too (quits Tako);
+  --force                 window close: close the last window even if that quits Tako;
                           config shortcut set: take a chord another action has
   --filter TEXT           config list: only settings whose name contains TEXT
   --panes P1,P2,...       broadcast: comma-separated list of target panes

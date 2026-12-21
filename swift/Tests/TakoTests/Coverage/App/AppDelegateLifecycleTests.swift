@@ -157,7 +157,7 @@ struct AppDelegateLifecycleTests {
         #expect(fixture.controllers.count == 1)
     }
 
-    @Test func shouldTerminateAfterLastWindowClosedDefaultsToTrue() {
+    @Test func closingTheLastWindowQuitsOnlyWhenAskedTo() throws {
         _ = NSApplication.shared
         WorkspaceStore.shared.resetForTesting()
         Tako.CustomTabGroup.resetForTesting()
@@ -166,7 +166,9 @@ struct AppDelegateLifecycleTests {
             WorkspaceStore.shared.resetForTesting()
         }
         let delegate = AppDelegate()
-        #expect(delegate.applicationShouldTerminateAfterLastWindowClosed(NSApp) == true)
+        #expect(!delegate.applicationShouldTerminateAfterLastWindowClosed(NSApp))
+        delegate.derivedConfig = .init(try TemporaryConfig("quit-after-last-window-closed = true"))
+        #expect(delegate.applicationShouldTerminateAfterLastWindowClosed(NSApp))
     }
 
     @Test func shouldTerminateQuitsAtOnceUnlessATerminalIsBusy() {

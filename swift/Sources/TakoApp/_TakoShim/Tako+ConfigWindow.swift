@@ -76,8 +76,9 @@ extension Tako.Config {
 
     /// Whether the application should terminate after the last window closes.
     ///
-    /// WHY: Modern terminal emulator behavior terminates the process when the last window closes; default to true.
-    var shouldQuitAfterLastWindowClosed: Bool { rawBool("quit-after-last-window-closed", default: true) }
+    /// WHY: a macOS app stays in the Dock without windows, and a click there
+    /// opens a new one; quitting on the last close is for those who ask for it.
+    var shouldQuitAfterLastWindowClosed: Bool { rawBool("quit-after-last-window-closed", default: false) }
 
     /// Custom title string override for the terminal window.
     ///

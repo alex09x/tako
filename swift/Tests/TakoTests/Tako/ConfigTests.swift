@@ -26,14 +26,14 @@ struct ConfigTests {
         #expect(config.initialWindow == false)
     }
 
-    @Test func quitAfterLastWindowClosedDefaultsToTrue() throws {
+    @Test func quitAfterLastWindowClosedDefaultsToFalse() throws {
         let config = try TemporaryConfig("")
-        #expect(config.shouldQuitAfterLastWindowClosed == true)
+        #expect(config.shouldQuitAfterLastWindowClosed == false)
     }
 
-    @Test func quitAfterLastWindowClosedSetToFalse() throws {
-        let config = try TemporaryConfig("quit-after-last-window-closed = false")
-        #expect(config.shouldQuitAfterLastWindowClosed == false)
+    @Test func quitAfterLastWindowClosedSetToTrue() throws {
+        let config = try TemporaryConfig("quit-after-last-window-closed = true")
+        #expect(config.shouldQuitAfterLastWindowClosed == true)
     }
 
     @Test func windowStepResizeDefaultsToFalse() throws {

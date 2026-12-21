@@ -66,10 +66,11 @@ struct WorkspaceCloseAndDeleteTests {
         #expect(!Tako.CustomTabGroup.isClosed(survivor))
     }
 
-    @Test func transientlyHiddenLiveWindowDoesNotQuitTheApplication() {
+    @Test func transientlyHiddenLiveWindowDoesNotQuitTheApplication() throws {
         let store = WorkspaceStore.shared
         store.resetForTesting()
         let delegate = AppDelegate()
+        delegate.derivedConfig = .init(try TemporaryConfig("quit-after-last-window-closed = true"))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 300),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

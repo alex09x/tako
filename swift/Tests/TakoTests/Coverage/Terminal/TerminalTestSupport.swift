@@ -38,8 +38,8 @@ enum TerminalTestSupport {
         return true
     }
 
-    /// Closing the last window quits (`quit-after-last-window-closed` is on
-    /// by default), and in the test host a quit ends the whole run with the
+    /// Closing the last window can quit (`quit-after-last-window-closed`),
+    /// and in the test host a quit ends the whole run with the
     /// tests after it never run. It went unnoticed while closed tabs lingered
     /// as groups of their own, so no window was ever the last. Every helper
     /// that makes a terminal window turns that off first -- the last window

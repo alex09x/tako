@@ -19,8 +19,8 @@ extension ControlCommands {
     /// Refused, with nothing touched, when the question could not be seen:
     /// a window in a workspace not shown (⇧⌘W there would close the shown
     /// workspace's tabs instead), or one minimized to the Dock with a process
-    /// running. The last window is refused unless `force`, which lifts only
-    /// that: a busy window still asks.
+    /// running. Where closing the last window quits Tako, it is refused unless
+    /// `force`, which lifts only that: a busy window still asks.
     static func windowClose(_ request: ControlRequest, all: [Pane],
                             reply: @escaping @Sendable (ControlResponse) -> Void) throws {
         let groups = windowGroups()
