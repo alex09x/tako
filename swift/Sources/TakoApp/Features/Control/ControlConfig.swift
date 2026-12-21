@@ -95,12 +95,21 @@ struct ControlConfig {
             // Read as Settings reads it: the canonical name wins over an alias.
             let value = file.getSettingValue(for: Self.item(key))
             result["set"] = .bool(value != nil)
-            result["value"] = value.map(JSON.string) ?? item.map { .string($0.type.defaultStringValue) } ?? .null
+            result["value"] = value.map(JSON.string) ?? .null
+        }
+        switch ConfigKeySpec.all[key]?.fallback {
+        case .value(let fallback):
+            result["default"] = .string(fallback)
+            if result["value"] == .null { result["value"] = .string(fallback) }
+        case .note(let note):
+            // Nothing to print as a value: what happens while it is unset.
+            result["default_note"] = .string(note)
+        case nil:
+            break
         }
         if let item {
             result["title"] = .string(item.title)
             result["category"] = .string(item.category)
-            result["default"] = .string(item.type.defaultStringValue)
             switch item.type {
             case .boolean: result["type"] = .string("boolean")
             case .options(let options, _):
@@ -168,11 +177,9 @@ struct ControlConfig {
         }
         // Exactly what Settings checks before it writes.
         guard let item = DesktopPreferenceStore.item(key) else {
-            // Not in Settings, so nothing below checks it. The config parser
-            // strips one layer of quotes and drops anything but true/false.
-            if key == "bold-is-bright",
-               TerminalTheme.parseBool(ThemePresetConfig.unquoted(value)) == nil {
-                throw ControlError(.invalid, "\(key): expected true or false")
+            // Not in Settings: what loading the file would report.
+            if let problem = ConfigKeySpec.all[key]?.problem(ThemePresetConfig.unquoted(value)) {
+                throw ControlError(.invalid, problem)
             }
             return
         }

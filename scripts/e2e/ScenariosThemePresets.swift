@@ -15,7 +15,7 @@ import Vision
 
 func runThemePresetScenario(_ d: Driver) throws {
     d.quit()
-    let initialConfig = "window-save-state = never\nauto-update = off\nremote-control = on\nsession-persistence = false\nconfirm-close-surface = never\ncommand = /bin/sh\ncursor-style-blink = false\nfont-size = 13\nforeground = #ffffff\n"
+    let initialConfig = "window-save-state = never\nauto-update = off\nremote-control = on\nsession-persistence = false\nconfirm-close-surface = false\ncommand = /bin/sh\ncursor-style-blink = false\nfont-size = 13\nforeground = #ffffff\n"
     try d.launch(config: initialConfig)
     try d.run("printf '\\033[2J\\033[H\\033[?25lALPHABET\\n\\033[48;5;1m    \\033[0m\\n'; exec sleep 600")
     let ctl = "\(d.appURL.path)/Contents/MacOS/takoctl --bundle-id \(d.bundleID)"

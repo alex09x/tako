@@ -247,15 +247,17 @@ fn pane_window_and_config_answers_read_as_lines() {
     let config = json!({"settings": [
         {"key": "font-size", "set": true, "value": "14"},
         {"key": "theme", "set": false, "value": "TakoCore"},
-        {"key": "title", "set": false, "value": null},
+        {"key": "title", "set": false, "value": null, "default_note": "the title the program sets"},
+        {"key": "from-an-older-app", "set": false, "value": null},
         {"key": "keybind", "set": true, "values": ["cmd+k=clear_screen", "cmd+j=jump"]},
-        {"key": "palette", "set": false, "values": []},
-    ], "errors": ["unknown configuration key: nope"]});
+        {"key": "palette", "set": false, "values": [], "default_note": "the theme's palette"},
+    ], "errors": ["line 3: unknown configuration key: nope"]});
     assert_eq!(
         render("config", &config),
-        "font-size = 14\n# theme = TakoCore (default)\n# title (not set)\n\
-         keybind = cmd+k=clear_screen\nkeybind = cmd+j=jump\n# palette (not set)\n\
-         error: unknown configuration key: nope\n"
+        "font-size = 14\n# theme = TakoCore (default)\n# title (not set: the title the program sets)\n\
+         # from-an-older-app (not set)\n\
+         keybind = cmd+k=clear_screen\nkeybind = cmd+j=jump\n# palette (not set: the theme's palette)\n\
+         error: line 3: unknown configuration key: nope\n"
     );
     assert_eq!(
         render("config", &json!({"path": "/x/config"})),

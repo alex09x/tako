@@ -23,12 +23,34 @@ import Foundation
 // keys Tako+Config.swift's properties actually read (see
 // `knownTakoConfigKeys` there), which is also why "unknown key" errors
 // are approximate rather than matching Zig's exhaustive diagnostics.
+
+/// One `key = value` line, and where it stands.
+public struct TakoConfigEntry {
+    public let key: String
+    public let value: String
+    /// Counted from 1.
+    public let line: Int
+    public let path: String?
+}
+
+/// What is wrong with one line of the config.
+public struct TakoConfigProblem {
+    public let line: Int
+    public let path: String?
+    public let message: String
+}
+
 public final class TakoConfigStorage {
     public var values: [String: String] = [:]
     public var keybindLines: [String] = []
     public var triggerLines: [String] = []
     public var snapshotRedactionPatternLines: [String] = []
-    public var errors: [String] = []
+    /// Every line with a known key, in the order read. The app checks the
+    /// values: only it knows what each setting takes.
+    public private(set) var entries: [TakoConfigEntry] = []
+    public private(set) var problems: [TakoConfigProblem] = []
+    /// The files read, in order.
+    private var paths: [String?] = []
     /// The file `tako_config_load_file` last read, if any -- Config.init
     /// re-reads it to also feed `TakoCoreUI.TerminalTheme.parse`, since
     /// that's a separate parser from this file's line-oriented one.
@@ -36,6 +58,42 @@ public final class TakoConfigStorage {
     private var cachedCStrings: [String: UnsafeMutablePointer<CChar>] = [:]
 
     public init() {}
+
+    /// The problems as the user reads them, in the order of the lines. The
+    /// file is named only when more than one was read.
+    public var errors: [String] {
+        let several = Set(paths).count > 1
+        let order = Dictionary(paths.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return problems.enumerated()
+            .sorted { a, b in
+                (order[a.element.path] ?? 0, a.element.line, a.offset) < (order[b.element.path] ?? 0, b.element.line, b.offset)
+            }
+            .map { _, problem in
+                let file = several ? problem.path.map { ($0 as NSString).abbreviatingWithTildeInPath + ", " } ?? "" : ""
+                return "\(file)line \(problem.line): \(problem.message)"
+            }
+    }
+
+    public func report(_ message: String, line: Int, path: String?) {
+        problems.append(.init(line: line, path: path, message: message))
+    }
+
+    func began(_ path: String?) { paths.append(path) }
+
+    func add(_ entry: TakoConfigEntry) { entries.append(entry) }
+
+    func copy() -> TakoConfigStorage {
+        let clone = TakoConfigStorage()
+        clone.values = values
+        clone.keybindLines = keybindLines
+        clone.triggerLines = triggerLines
+        clone.snapshotRedactionPatternLines = snapshotRedactionPatternLines
+        clone.entries = entries
+        clone.problems = problems
+        clone.paths = paths
+        clone.loadedPath = loadedPath
+        return clone
+    }
 
     func cString(for key: String, value: String) -> UnsafePointer<CChar> {
         if let existing = cachedCStrings[key] { return UnsafePointer(existing) }
@@ -68,14 +126,7 @@ public func tako_config_free(_ config: tako_config_t?) {
 
 public func tako_config_clone(_ config: tako_config_t?) -> tako_config_t? {
     guard let storage = configStorage(config) else { return nil }
-    let clone = TakoConfigStorage()
-    clone.values = storage.values
-    clone.keybindLines = storage.keybindLines
-    clone.triggerLines = storage.triggerLines
-    clone.snapshotRedactionPatternLines = storage.snapshotRedactionPatternLines
-    clone.errors = storage.errors
-    clone.loadedPath = storage.loadedPath
-    return tako_config_t(raw: Unmanaged.passRetained(clone).toOpaque())
+    return tako_config_t(raw: Unmanaged.passRetained(storage.copy()).toOpaque())
 }
 
 public func tako_config_load_file(_ config: tako_config_t?, _ path: UnsafePointer<CChar>?) {
@@ -83,7 +134,7 @@ public func tako_config_load_file(_ config: tako_config_t?, _ path: UnsafePointe
     let filePath = String(cString: path)
     guard let text = try? String(contentsOfFile: filePath, encoding: .utf8) else { return }
     storage.loadedPath = filePath
-    parseTakoConfigText(text, into: storage)
+    parseTakoConfigText(text, into: storage, path: filePath)
 }
 
 public func tako_config_load_default_files(_ config: tako_config_t?) {
@@ -97,7 +148,7 @@ public func tako_config_load_default_files(_ config: tako_config_t?) {
         if FileManager.default.fileExists(atPath: path),
            let text = try? String(contentsOfFile: path, encoding: .utf8) {
             storage.loadedPath = path
-            parseTakoConfigText(text, into: storage)
+            parseTakoConfigText(text, into: storage, path: path)
         }
     }
 }
@@ -198,31 +249,45 @@ func unquoteConfigValue(_ value: String) -> String {
     return String(value.dropFirst().dropLast())
 }
 
-func parseTakoConfigText(_ text: String, into storage: TakoConfigStorage) {
-    for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
+func parseTakoConfigText(_ text: String, into storage: TakoConfigStorage, path: String? = nil) {
+    storage.began(path)
+    // "\r\n" is one Character: split on "\n" alone, a file saved with CRLF is a single line.
+    let lines = text.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r\n" }
+    for (index, rawLine) in lines.enumerated() {
         let line = rawLine.trimmingCharacters(in: .whitespaces)
         guard !line.isEmpty, !line.hasPrefix("#") else { continue }
-        guard let eq = line.firstIndex(of: "=") else { continue }
+        guard let eq = line.firstIndex(of: "=") else {
+            storage.report("expected `key = value`, found `\(line)`", line: index + 1, path: path)
+            continue
+        }
         let key = line[line.startIndex..<eq].trimmingCharacters(in: .whitespaces)
         let value = unquoteConfigValue(
             line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces))
-        guard !key.isEmpty else { continue }
+        guard !key.isEmpty else {
+            storage.report("no setting name before `=`", line: index + 1, path: path)
+            continue
+        }
+        let entry = TakoConfigEntry(key: key, value: value, line: index + 1, path: path)
         if key == "keybind" {
             storage.keybindLines.append(value)
+            storage.add(entry)
             continue
         }
         if key == "trigger" {
             storage.triggerLines.append(value)
+            storage.add(entry)
             continue
         }
         if key == "snapshot-redact-pattern" || key == "snapshot-redaction-pattern" {
             storage.snapshotRedactionPatternLines.append(value)
+            storage.add(entry)
             continue
         }
         guard knownTakoConfigKeys.contains(key) else {
-            storage.errors.append("unknown configuration key: \(key)")
+            storage.report("unknown configuration key: \(key)", line: index + 1, path: path)
             continue
         }
         storage.values[key] = value
+        storage.add(entry)
     }
 }

@@ -8,7 +8,7 @@ A native macOS terminal with a permanent session sidebar and a canvas for tiled 
 [![Metal](https://img.shields.io/badge/Renderer-Metal-purple.svg)](https://developer.apple.com/metal/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**[Download Tako 0.3.1 for macOS](https://github.com/alex09x/tako/releases/download/v0.3.1/Tako-0.3.1.dmg)** · [Release notes](https://github.com/alex09x/tako/releases/tag/v0.3.1) · [Remote sessions](docs/remote-sessions.md) · [Plugin guide](docs/panel-plugins.md)
+**[Download Tako 0.3.2 for macOS](https://github.com/alex09x/tako/releases/download/v0.3.2/Tako-0.3.2.dmg)** · [Release notes](https://github.com/alex09x/tako/releases/tag/v0.3.2) · [Remote sessions](docs/remote-sessions.md) · [Plugin guide](docs/panel-plugins.md)
 
 ![Tako on macOS with two workspaces, a Git diff, floating tests, and inline pixel art](docs/media/tako-desktop-workspaces.webp)
 
@@ -286,7 +286,9 @@ On first launch, Tako offers a setup guide for appearance, `takoctl`, agent
 connections and optional notifications. Skip any step and return through
 **Tako → Set Up Tako…** or **Settings → Setup…**. See the [setup guide](docs/setup.md).
 
-Tako reads its configuration from `~/.config/tako/config`. 
+Tako reads its configuration from `~/.config/tako/config`. The
+[configuration reference](docs/configuration.md) lists every setting with its values and
+default. A mistake in the file is reported with its line number.
 
 Press <kbd>Cmd</kbd> + <kbd>,</kbd> inside Tako to open the in-terminal settings dialog. **Themes** lists complete presets. A single click or keyboard selection applies the preset immediately to open terminals; no Save or Return is needed. Opening or filtering the list does not change the current theme.
 
@@ -356,6 +358,9 @@ A local font size belongs to its pane or workspace and is not copied into a newl
 ### Example `~/.config/tako/config`
 
 ```ini
+# -*- mode: ini; -*-
+# vim: set filetype=ini :
+
 # Theme & Appearance
 theme = TakoCore
 font-family = JetBrains Mono

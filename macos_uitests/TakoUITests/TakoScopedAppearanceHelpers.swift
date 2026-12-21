@@ -41,7 +41,7 @@ import XCTest
         macos-titlebar-style = tabs
         tab-style = pill
         session-persistence = false
-        confirm-close-surface = never
+        confirm-close-surface = false
         remote-control = on
         auto-update = off
         command = /bin/sh

@@ -104,10 +104,8 @@ extension Tako {
         /// (`TemporaryConfig`, which subclasses this and loads a real temp file through it).
         init(config: tako_config_t? = nil) {
             self.config = config
-            if let path = TakoKit.configStorage(config)?.loadedPath,
-               let text = try? String(contentsOfFile: path, encoding: .utf8) {
-                self.theme = TerminalTheme.parse(config: text, configPath: path,
-                                                darkAppearance: TakoSystemAppearance.isDark)
+            if let theme = Self.theme(at: TakoKit.configStorage(config)?.loadedPath) {
+                self.theme = theme
             } else {
                 self.theme = TerminalTheme.loadUserConfig(darkAppearance: TakoSystemAppearance.isDark)
             }
@@ -138,10 +136,8 @@ extension Tako {
         /// WHY: Upstream calls `clone(config:)` on existing `Tako.Config` instances to reload settings.
         func clone(config: tako_config_t?) {
             self.config = config
-            if let path = TakoKit.configStorage(config)?.loadedPath,
-               let text = try? String(contentsOfFile: path, encoding: .utf8) {
-                self.theme = TerminalTheme.parse(config: text, configPath: path,
-                                                darkAppearance: TakoSystemAppearance.isDark)
+            if let theme = Self.theme(at: TakoKit.configStorage(config)?.loadedPath) {
+                self.theme = theme
             } else {
                 self.theme = TerminalTheme.loadUserConfig(darkAppearance: TakoSystemAppearance.isDark)
             }
@@ -165,6 +161,15 @@ extension Tako {
             }
         }
 
+        /// The appearance in the file at `path`, nil when there is none to read.
+        private static func theme(at path: String?) -> TerminalTheme? {
+            guard let path, let text = try? String(contentsOfFile: path, encoding: .utf8) else { return nil }
+            // The theme parser splits on "\n" alone, which a CRLF file does not
+            // contain: Swift reads "\r\n" as one Character.
+            return TerminalTheme.parse(config: text.replacingOccurrences(of: "\r\n", with: "\n"), configPath: path,
+                                       darkAppearance: TakoSystemAppearance.isDark)
+        }
+
         /// Loads a config from `path` (or the user's default files when `nil`), mirroring
         /// upstream's `tako_config_new` -> `_load_file`/`_load_default_files` -> `_finalize`
         /// pipeline against our line-oriented shim parser (see TakoKit.swift).
@@ -179,10 +184,19 @@ extension Tako {
             } else {
                 tako_config_load_default_files(cfg)
             }
+            if let storage = TakoKit.configStorage(cfg) { checkValues(in: storage) }
             if finalize {
                 tako_config_finalize(cfg)
             }
             return cfg
+        }
+
+        /// Reports every line whose value its setting cannot take.
+        static func checkValues(in storage: TakoConfigStorage) {
+            for entry in storage.entries {
+                guard let problem = ConfigKeySpec.all[entry.key]?.problem(entry.value) else { continue }
+                storage.report(problem, line: entry.line, path: entry.path)
+            }
         }
         /// Raw string for `key`, if the loaded config set it -- see
         /// `knownTakoConfigKeys` in TakoKit.swift for the keys this can return.

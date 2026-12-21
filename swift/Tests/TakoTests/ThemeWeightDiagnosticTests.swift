@@ -24,6 +24,6 @@ import Testing
         #expect(storage.errors.isEmpty)
         for key in keys { #expect(storage.values[key] == "550") }
         parseTakoConfigText("definitely-not-a-setting = 1", into: storage)
-        #expect(storage.errors == ["unknown configuration key: definitely-not-a-setting"])
+        #expect(storage.errors == ["line 1: unknown configuration key: definitely-not-a-setting"])
     }
 }

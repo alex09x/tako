@@ -329,18 +329,36 @@ struct ParseTakoConfigTextCoverageTests {
         #expect(storage.errors.isEmpty)
     }
 
-    @Test func linesWithoutAnEqualsSignAreIgnored() {
+    @Test func aLineWithoutAnEqualsSignIsReportedWithItsNumber() {
         let storage = TakoConfigStorage()
-        parseTakoConfigText("not-a-key-value-pair", into: storage)
-        #expect(storage.values.isEmpty)
-        #expect(storage.errors.isEmpty)
+        parseTakoConfigText("# mine\n\nmaximize true\nmaximize = true", into: storage)
+        #expect(storage.values == ["maximize": "true"], "the lines around it still count")
+        #expect(storage.errors == ["line 3: expected `key = value`, found `maximize true`"])
     }
 
-    @Test func emptyKeyIsIgnored() {
+    @Test func anEmptyKeyIsReportedWithItsNumber() {
         let storage = TakoConfigStorage()
         parseTakoConfigText("  = value-with-no-key", into: storage)
         #expect(storage.values.isEmpty)
-        #expect(storage.errors.isEmpty)
+        #expect(storage.errors == ["line 1: no setting name before `=`"])
+    }
+
+    @Test func aFileWithWindowsLineEndingsReadsLineByLine() {
+        let storage = TakoConfigStorage()
+        parseTakoConfigText("# mine\r\ntitle = One\r\nnope = 1\r\nmaximize = true\r\n", into: storage)
+        #expect(storage.values == ["title": "One", "maximize": "true"])
+        #expect(storage.errors == ["line 3: unknown configuration key: nope"])
+    }
+
+    @Test func problemsFollowTheLinesAndNameTheFileOnlyWhenThereAreTwo() {
+        let storage = TakoConfigStorage()
+        parseTakoConfigText("a\nb", into: storage, path: "/one")
+        storage.report("late", line: 1, path: "/one")
+        #expect(storage.errors.map { $0.prefix(7) } == ["line 1:", "line 1:", "line 2:"])
+        #expect(storage.errors[1] == "line 1: late")
+        parseTakoConfigText("c", into: storage, path: "/two")
+        #expect(storage.errors.first?.hasPrefix("/one, line 1: ") == true)
+        #expect(storage.errors.last?.hasPrefix("/two, line 1: ") == true)
     }
 
     @Test func keybindLinesAccumulateSeparatelyFromValues() {
@@ -353,7 +371,7 @@ struct ParseTakoConfigTextCoverageTests {
     @Test func unknownKeysAreReportedAsErrorsAndNotStored() {
         let storage = TakoConfigStorage()
         parseTakoConfigText("not-a-real-key = 1", into: storage)
-        #expect(storage.errors == ["unknown configuration key: not-a-real-key"])
+        #expect(storage.errors == ["line 1: unknown configuration key: not-a-real-key"])
         #expect(storage.values["not-a-real-key"] == nil)
     }
 

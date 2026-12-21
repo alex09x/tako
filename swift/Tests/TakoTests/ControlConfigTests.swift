@@ -57,7 +57,12 @@ struct ControlConfigTests {
         #expect(entry(result, "copy-on-select")?["value"]?.string == "clipboard")
         let paste = try #require(entry(result, "safe-paste"))
         #expect(paste["value"]?.string == "true" && paste["set"]?.bool == false && paste["type"]?.string == "boolean")
-        #expect(entry(result, "title")?["value"] == .null, "a key Settings does not show has no default here")
+        let title = try #require(entry(result, "title"))
+        #expect(title["value"] == .null && title["default_note"]?.string?.isEmpty == false, "says what happens instead")
+        let hidden = try #require(entry(try config.run(keys("get", ["maximize"])), "maximize"))
+        #expect(hidden["value"]?.string == "false" && hidden["default"]?.string == "false", "not in Settings, still known")
+        let binds = try #require(entry(try config.run(keys("get", ["keybind"])), "keybind"))
+        #expect(binds["value"] == nil && binds["default_note"]?.string?.isEmpty == false)
         let choice = try #require(entry(try config.run(keys("get", ["cursor-style"])), "cursor-style"))
         #expect(choice["options"]?.array?.compactMap(\.string) == ["block", "bar", "underline"])
     }
@@ -127,6 +132,8 @@ struct ControlConfigTests {
             ("tab-status-color-done", "green", "#rrggbb"),
             ("no-such-setting", "1", "unknown setting"),
             ("title", "two\nlines", "one line"),
+            ("maximize", "yes", "expected true or false"),
+            ("keybind", "hyper+t=new_tab", "TRIGGER=ACTION"),
         ]
         for (key, value, message) in refused {
             do {

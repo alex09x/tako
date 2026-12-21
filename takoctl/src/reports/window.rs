@@ -78,9 +78,13 @@ pub fn window_report(result: &Value) -> String {
 fn setting_lines(setting: &Value) -> String {
     let key = setting["key"].as_str().unwrap_or("");
     let set = setting["set"].as_bool() == Some(true);
+    let unset = || match setting["default_note"].as_str() {
+        Some(note) => format!("# {key} (not set: {note})\n"),
+        None => format!("# {key} (not set)\n"),
+    };
     if let Some(values) = setting["values"].as_array() {
         if values.is_empty() {
-            return format!("# {key} (not set)\n");
+            return unset();
         }
         return values
             .iter()
@@ -90,7 +94,7 @@ fn setting_lines(setting: &Value) -> String {
     match (setting["value"].as_str(), set) {
         (Some(value), true) => format!("{key} = {value}\n"),
         (Some(value), false) => format!("# {key} = {value} (default)\n"),
-        (None, _) => format!("# {key} (not set)\n"),
+        (None, _) => unset(),
     }
 }
 

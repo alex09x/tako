@@ -12,7 +12,7 @@ import Foundation
 
 func runThemeControlScenario(_ d: Driver) throws {
     d.quit()
-    try d.launch(config: "remote-control = on\nauto-update = off\nwindow-save-state = never\nsession-persistence = false\nconfirm-close-surface = never\ncommand = /bin/sh\nshell-integration = none\ncursor-style-blink = false\n")
+    try d.launch(config: "remote-control = on\nauto-update = off\nwindow-save-state = never\nsession-persistence = false\nconfirm-close-surface = false\ncommand = /bin/sh\nshell-integration = none\ncursor-style-blink = false\n")
     let ctl = "\(d.appURL.path)/Contents/MacOS/takoctl --bundle-id \(d.bundleID)"
     func q(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
     func response(_ arguments: String, refused: Bool = false) throws -> [String: Any] {
