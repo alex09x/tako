@@ -54,7 +54,13 @@ extension Tako {
             func tryRun(attemptsLeft: Int) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                     MainActor.assumeIsolated {
-                        guard let _ = Tako.selfTestTarget() else {
+                        // A window holds its terminal before it is presented
+                        // and given the keyboard. The input test reports that
+                        // focus, so it waits for it while attempts are left;
+                        // with none left it runs and reports what it finds.
+                        guard let (window, surface) = Tako.selfTestTarget(),
+                              !args.contains("--selftest-input") || attemptsLeft == 0
+                                || window.firstResponder === surface else {
                             if attemptsLeft > 0 {
                                 tryRun(attemptsLeft: attemptsLeft - 1)
                             }
