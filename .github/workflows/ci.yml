@@ -110,19 +110,13 @@ jobs:
           swift --version
           rustup show
 
-      - name: Bootstrap latest stable Mitts
+      - name: Install the latest stable Mitts
         id: mitts
-        run: |
-          set -euo pipefail
-          curl -fsSL https://mittsbuild.com/install.sh -o "$RUNNER_TEMP/mitts-install.sh"
-          sh -n "$RUNNER_TEMP/mitts-install.sh"
-          env -u MITTS_VERSION MITTS_INSTALL_ROOT="$HOME/.local" sh "$RUNNER_TEMP/mitts-install.sh"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.local/bin:$PATH"
-          mitts --version
-          selected_mitts=$(mitts --version | awk '{print $2}')
-          [[ "$selected_mitts" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          printf 'version=%s\n' "$selected_mitts" >> "$GITHUB_OUTPUT"
+        # No build cache: the only Rust here is takoctl, seconds of a build
+        # that is Swift and Xcode for the rest.
+        uses: alex09x/mitts@v0
+        with:
+          cache: 'false'
 
       - name: Prepare Metal compiler
         run: |
@@ -200,15 +194,10 @@ jobs:
           printf 'artifact_name=ui-test-build-%s-%s\n' "$source_sha" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           xcodebuild -version
 
-      - name: Bootstrap latest stable Mitts
-        run: |
-          set -euo pipefail
-          curl -fsSL https://mittsbuild.com/install.sh -o "$RUNNER_TEMP/mitts-install.sh"
-          sh -n "$RUNNER_TEMP/mitts-install.sh"
-          env -u MITTS_VERSION MITTS_INSTALL_ROOT="$HOME/.local" sh "$RUNNER_TEMP/mitts-install.sh"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.local/bin:$PATH"
-          mitts --version
+      - name: Install the latest stable Mitts
+        uses: alex09x/mitts@v0
+        with:
+          cache: 'false'
 
       - name: Prepare Metal compiler
         run: |
@@ -330,24 +319,14 @@ jobs:
           rustup show
           rustc --version
 
-      - name: Bootstrap the producer's stable Mitts version
+      - name: Install the producer's Mitts version
         if: ${{ matrix.stage != 'python-tests' }}
-        env:
-          SELECTED_MITTS_VERSION: ${{ needs.prebuilt.outputs.mitts_version }}
-        run: |
-          set -euo pipefail
-          curl -fsSL https://mittsbuild.com/install.sh -o "$RUNNER_TEMP/mitts-install.sh"
-          sh -n "$RUNNER_TEMP/mitts-install.sh"
-          if [ -n "$SELECTED_MITTS_VERSION" ]; then
-            MITTS_VERSION="$SELECTED_MITTS_VERSION" MITTS_INSTALL_ROOT="$HOME/.local" sh "$RUNNER_TEMP/mitts-install.sh"
-          else
-            # Independent checks still run if the producer failed before
-            # selecting its tool. Native consumers have already refused.
-            env -u MITTS_VERSION MITTS_INSTALL_ROOT="$HOME/.local" sh "$RUNNER_TEMP/mitts-install.sh"
-          fi
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.local/bin:$PATH"
-          mitts --version
+        uses: alex09x/mitts@v0
+        with:
+          # Empty, so the latest, when the producer failed before choosing one:
+          # independent checks still run, native consumers have already refused.
+          version: ${{ needs.prebuilt.outputs.mitts_version }}
+          cache: 'false'
 
       - name: Prepare supported Bash integration coverage
         if: ${{ matrix.stage == 'swift-tests' || startsWith(matrix.stage, 'macapp-e2e-') }}

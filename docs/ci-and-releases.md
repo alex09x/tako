@@ -59,10 +59,18 @@ badge.
 ## Rust command execution
 
 Build, test, lint, coverage and metadata entry points use the latest stable
-Mitts. Each hosted job bootstraps it from the official installer and records
-the selected version. Unsupported commands or options fail the affected stage
-and are reported to Mitts; the workflows do not retry through Cargo or change
-dependency declarations to work around a tool failure.
+Mitts. Each hosted job installs it with the `alex09x/mitts@v0` action, and the
+test jobs use the version the shared build chose. Unsupported commands or
+options fail the affected stage and are reported to Mitts; the workflows do not
+retry through Cargo or change dependency declarations to work around a tool
+failure.
+
+The action's build cache is off. `takoctl` is the only Rust in the shared
+build, the UI test build and the release package, and a warm cache saves
+seconds of a build that takes minutes in Swift and Xcode. The iOS simulator
+stage also compiles the engine's test SSH server, a minute or more of a
+half-hour stage that runs only when a change can reach iOS. Only `main` may
+write the cache, and `main` skips the builds its pull request already ran.
 
 Keep the existing target, feature, locked-resolution and coverage arguments when
 using Mitts. A successful individual command does not replace the complete
