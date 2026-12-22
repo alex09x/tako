@@ -180,13 +180,14 @@ private func runBootstrapScriptChecks(work: URL, environment: [String: String]) 
         let witness = ShellBootstrapWitness()
         let script = try witness.writeCommand(in: work)
         let another = try witness.writeCommand(in: work)
+        defer { for file in [script, another] { try? FileManager.default.removeItem(at: file) } }
         let mode = try FileManager.default.attributesOfItem(atPath: script.path)[.posixPermissions] as? NSNumber
         guard mode?.intValue == 0o600, script != another else {
             throw Failure("bootstrap scripts must be fresh and private")
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: shell)
-        process.arguments = flags + ["-c", "source '\(script.path)'"]
+        process.arguments = flags + ["-c", ". \(script.path)"]
         process.environment = environment
         try process.run()
         process.waitUntilExit()

@@ -136,10 +136,6 @@
    "seconds": 49.3,
    "status": "ok"
   },
-  "paste-utf8": {
-   "seconds": 48.5,
-   "status": "ok"
-  },
   "project-action": {
    "seconds": 95.2,
    "status": "ok"
@@ -202,10 +198,6 @@
   },
   "sidebar-interaction": {
    "seconds": 176.1,
-   "status": "ok"
-  },
-  "split": {
-   "seconds": 65.8,
    "status": "ok"
   },
   "split-focus": {

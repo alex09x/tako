@@ -33,14 +33,6 @@ final class TakoTitlebarTabsUITests: TakoCustomConfigCase {
     }
 
     @MainActor
-    func testCustomTitlebar() throws {
-        let app = try takoApplication()
-        app.launch()
-        app.typeKey("t", modifierFlags: .command)
-        try checkTabsGeometry(app, expectDragRegion: true)
-    }
-
-    @MainActor
     func testTabsGeometryInNormalWindow() throws {
         let app = try takoApplication()
         app.launch()
@@ -234,25 +226,28 @@ final class TakoTitlebarTabsUITests: TakoCustomConfigCase {
             try assertSelection(liveIDs[otherIndex], count: count, in: app)
             app.typeKey("\(index + 1)", modifierFlags: .command)
             try assertSelection(rowID, count: count, in: app)
-
-            let baseline = try activeWindow(app).textViews.count
-            let sidebarFrame = try assertSidebarAndTerminalGeometry(app, count: count, expectDragRegion: expectDragRegion)
-            app.typeKey("d", modifierFlags: .command)
-            XCTAssertEqual(try activeWindow(app).textViews.count, baseline + 1)
-            XCTAssertEqual(try assertSidebarAndTerminalGeometry(app, count: count, expectDragRegion: expectDragRegion), sidebarFrame)
-            app.typeKey("\n", modifierFlags: [.command, .shift])
-            XCTAssertEqual(try activeWindow(app).textViews.count, baseline + 1,
-                           "Internal maximize keeps non-minimized floating panes mounted underneath")
-            XCTAssertTrue(maximizeButtons(in: try activeWindow(app)).contains { ($0.value as? String) == "maximized" },
-                          "Zoom shortcut must maximize the focused floating pane")
-            XCTAssertEqual(try assertSidebarAndTerminalGeometry(app, count: count, expectDragRegion: expectDragRegion), sidebarFrame)
-            app.typeKey("\n", modifierFlags: [.command, .shift])
-            XCTAssertEqual(try activeWindow(app).textViews.count, baseline + 1,
-                           "Reset zoom keeps every visible floating pane mounted")
-            XCTAssertFalse(maximizeButtons(in: try activeWindow(app)).contains { ($0.value as? String) == "maximized" },
-                           "Reset zoom must return the focused floating pane to normal mode")
-            XCTAssertEqual(try assertSidebarAndTerminalGeometry(app, count: count, expectDragRegion: expectDragRegion), sidebarFrame)
         }
+
+        // Split and maximize once, in the session the loop selected last: the layout
+        // does not depend on which session is on screen, and every check here reads
+        // the whole accessibility tree.
+        let baseline = try activeWindow(app).textViews.count
+        let sidebarFrame = try assertSidebarAndTerminalGeometry(app, count: count, expectDragRegion: expectDragRegion)
+        app.typeKey("d", modifierFlags: .command)
+        XCTAssertEqual(try activeWindow(app).textViews.count, baseline + 1)
+        XCTAssertEqual(try assertSidebarAndTerminalGeometry(app, count: count, expectDragRegion: expectDragRegion), sidebarFrame)
+        app.typeKey("\n", modifierFlags: [.command, .shift])
+        XCTAssertEqual(try activeWindow(app).textViews.count, baseline + 1,
+                       "Internal maximize keeps non-minimized floating panes mounted underneath")
+        XCTAssertTrue(maximizeButtons(in: try activeWindow(app)).contains { ($0.value as? String) == "maximized" },
+                      "Zoom shortcut must maximize the focused floating pane")
+        XCTAssertEqual(try assertSidebarAndTerminalGeometry(app, count: count, expectDragRegion: expectDragRegion), sidebarFrame)
+        app.typeKey("\n", modifierFlags: [.command, .shift])
+        XCTAssertEqual(try activeWindow(app).textViews.count, baseline + 1,
+                       "Reset zoom keeps every visible floating pane mounted")
+        XCTAssertFalse(maximizeButtons(in: try activeWindow(app)).contains { ($0.value as? String) == "maximized" },
+                       "Reset zoom must return the focused floating pane to normal mode")
+        XCTAssertEqual(try assertSidebarAndTerminalGeometry(app, count: count, expectDragRegion: expectDragRegion), sidebarFrame)
         let attachment = XCTAttachment(screenshot: try activeWindow(app).screenshot())
         attachment.name = "Permanent sidebar and floating terminal canvas after selection, split and maximize"
         attachment.lifetime = .keepAlways

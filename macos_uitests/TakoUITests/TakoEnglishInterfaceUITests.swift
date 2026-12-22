@@ -10,13 +10,20 @@
 import XCTest
 
 final class TakoEnglishInterfaceUITests: TakoDesktopDesignCase {
-    private func assertEnglish(_ root: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        for element in root.staticTexts.allElementsBoundByIndex + root.buttons.allElementsBoundByIndex {
+    /// Every text and button of `root`, read from one snapshot: asking each element
+    /// for its label, title and value is a round trip each, minutes for all sections.
+    private func assertEnglish(_ root: XCUIElement, file: StaticString = #filePath, line: UInt = #line) throws {
+        var pending: [XCUIElementSnapshot] = [try root.snapshot()], checked = 0
+        while let element = pending.popLast() {
+            pending += element.children
+            guard element.elementType == .staticText || element.elementType == .button else { continue }
+            checked += 1
             for text in [element.label, element.title, element.value as? String ?? ""] {
                 XCTAssertFalse(text.unicodeScalars.contains { (0x0400...0x052f).contains($0.value) },
                                "Unexpected Cyrillic UI text: \(text)", file: file, line: line)
             }
         }
+        XCTAssertGreaterThan(checked, 10, "The section must have texts to check", file: file, line: line)
     }
 
     func testSettingsAndTerminalMenusUseEnglishAndPreserveUnicodeOutput() throws {
@@ -40,7 +47,7 @@ final class TakoEnglishInterfaceUITests: TakoDesktopDesignCase {
             let button = root.buttons["DesktopSettingsSection-\(key)"].firstMatch
             XCTAssertTrue(button.label.contains(title))
             selectSection(key, in: app)
-            assertEnglish(root)
+            try assertEnglish(root)
         }
         closeSettings(in: app)
         terminal.rightClick()

@@ -44,9 +44,11 @@ struct ShellBootstrapWitness {
     }
 
     /// Source the same printf in the actual shell, through a short HID
-    /// command. A fresh 0600 script avoids typing its long variable list.
+    /// command. A fresh 0600 script avoids typing its long variable list, and
+    /// it sits right in /tmp because every launch types its path key by key.
+    /// The caller removes it.
     func writeCommand(in work: URL, broker: Bool = false) throws -> URL {
-        var template = Array(work.appendingPathComponent("b.XXXXXX").path.utf8CString)
+        var template = Array("/tmp/tkb.XXXXXX".utf8CString)
         let descriptor = mkstemp(&template)
         guard descriptor >= 0 else { throw Failure("no private bootstrap script: errno \(errno)") }
         let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)

@@ -946,15 +946,6 @@ let scenarios: [Scenario] = [
             throw Failure("after explicitly closing the exited tab the keyboard did not go back to the first terminal")
         }
     }),
-    ("split", "cmd+d splits, and the new pane has its own terminal and the keyboard", { d in
-        try d.run("tty > \(d.path("pane1"))")
-        let first = try d.file("pane1")
-        d.key(Key.d, .maskCommand)
-        usleep(1_500_000)
-        try d.run("tty > \(d.path("pane2"))")
-        let second = try d.file("pane2")
-        guard first != second else { throw Failure("typing after cmd+d still went to the first pane") }
-    }),
     ("zoom", "cmd+= makes the font bigger, which the program sees as fewer columns", { d in
         try d.run("tput cols > \(d.path("cols1"))")
         let before = Int(try d.file("cols1").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
@@ -973,6 +964,17 @@ let scenarios: [Scenario] = [
     ("resize", "a smaller window is a smaller terminal for the program", { d in
         // A new window may open at the size the last one closed with, which
         // can be this scenario's own small one; start from a known large one.
+        // The size it had comes back at the end: in a small window the next
+        // scenarios find Settings without its section list.
+        guard let window = d.activeWindow(), let value: AXValue = d.attribute(window, kAXSizeAttribute) else {
+            throw Failure("the window has no size")
+        }
+        var original = CGSize.zero
+        AXValueGetValue(value, .cgSize, &original)
+        defer {
+            d.setSize(original)
+            usleep(1_000_000)
+        }
         d.setSize(CGSize(width: 900, height: 600))
         usleep(1_000_000)
         try d.run("tput cols > \(d.path("wide"))")
@@ -983,7 +985,7 @@ let scenarios: [Scenario] = [
         let narrow = Int(try d.file("narrow").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
         guard narrow > 0, narrow < wide else { throw Failure("resized: \(wide) columns before, \(narrow) after") }
     }),
-    ("paste", "cmd+v pastes the clipboard into the shell as typed text", { d in
+    ("paste", "cmd+v pastes the clipboard into the shell as typed text, UTF-8 and two spaces included", { d in
         let pasteboard = NSPasteboard.general
         let saved = pasteboard.string(forType: .string)
         defer {
@@ -991,27 +993,12 @@ let scenarios: [Scenario] = [
             if let saved { pasteboard.setString(saved, forType: .string) }
         }
         pasteboard.clearContents()
-        pasteboard.setString("pasted  text", forType: .string)
+        pasteboard.setString("кириллица  👋 123", forType: .string)
         try d.type("printf '%s' '")
         d.key(Key.v, .maskCommand)
         usleep(500_000)
         try d.run("' > \(d.path("pasted"))")
-        try d.expect("pasted", "pasted  text", "paste")
-    }),
-    ("paste-utf8", "cmd+v pastes utf8 text correctly", { d in
-        let pasteboard = NSPasteboard.general
-        let saved = pasteboard.string(forType: .string)
-        defer {
-            pasteboard.clearContents()
-            if let saved { pasteboard.setString(saved, forType: .string) }
-        }
-        pasteboard.clearContents()
-        pasteboard.setString("кириллица 👋 123", forType: .string)
-        try d.type("printf '%s' '")
-        d.key(Key.v, .maskCommand)
-        usleep(500_000)
-        try d.run("' > \(d.path("pasted-utf8"))")
-        try d.expect("pasted-utf8", "кириллица 👋 123", "paste-utf8")
+        try d.expect("pasted", "кириллица  👋 123", "paste")
     }),
     ("close-busy", "closing a terminal that is running something asks first", { d in
         try d.run("sleep 30")

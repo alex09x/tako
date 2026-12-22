@@ -224,7 +224,8 @@ final class Driver {
             let broker = env["TAKO_SERVER_DIR"] != nil
             let namespace = broker ? "TAKO_SERVER_DIR" : "TAKO_SESSIONS_HOME"
             let command = try witness.writeCommand(in: work, broker: broker)
-            try run("source '\(command.path)'")
+            defer { try? FileManager.default.removeItem(at: command) }
+            try run(". \(command.path)")
             timing.mark("bootstrap-typed")
             let want = ["HOME", "XDG_DATA_HOME", "HISTFILE", namespace, "ZDOTDIR"].map { env[$0] ?? "" }.joined(separator: "|")
             var seen: String?

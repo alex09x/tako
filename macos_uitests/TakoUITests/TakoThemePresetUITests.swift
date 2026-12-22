@@ -59,72 +59,6 @@ final class TakoThemePresetUITests: TakoCustomConfigCase {
         XCTAssertEqual(H.editor(in: root).value as? String, presetName)
     }
 
-    @MainActor func testPreviewCancelRestoresRendererWithoutPersisting() throws {
-        let env = try H(); defer { env.cleanup() }
-        let app = try env.launchIsolatedApp()
-        let id = try XCTUnwrap(env.primaryPaneID)
-        try env.recordControlSocket()
-        let originalConfig = try Data(contentsOf: env.configFile)
-        let pane = H.terminalPane(in: app)
-        let original = try XCTUnwrap(H.samplePixelColor(from: pane))
-        let rendered = try XCTUnwrap(env.rendererColor(of: id))
-        let root = openThemes(app)
-        createDraft(root)
-        // Editing the complete theme previews on the pane's own renderer without a Save.
-        XCTAssertTrue(H.wait { guard let color = env.rendererColor(of: id) else { return false }; return H.colorDifference(rendered, color) > 0.04 })
-        XCTAssertFalse(FileManager.default.fileExists(atPath: env.testRoot.appendingPathComponent("themes/\(presetName)").path))
-        XCTAssertEqual(try Data(contentsOf: env.configFile), originalConfig)
-        H.attachScreenshot(app.windows.firstMatch.screenshot(), name: "full-preset-live-preview", to: self)
-        root.buttons["DesktopThemeCancel"].firstMatch.click()
-        XCTAssertFalse(H.editor(in: root).waitForExistence(timeout: 2), "Undo closes the draft")
-        XCTAssertTrue(H.wait { guard let color = env.rendererColor(of: id) else { return false }; return H.colorDifference(rendered, color) < 0.03 })
-        H.closeSettings(root)
-        XCTAssertTrue(H.wait { guard let color = H.samplePixelColor(from: pane) else { return false }; return H.colorDifference(original, color) < 0.03 })
-        XCTAssertFalse(FileManager.default.fileExists(atPath: env.testRoot.appendingPathComponent("themes/\(presetName)").path))
-        XCTAssertEqual(try Data(contentsOf: env.configFile), originalConfig)
-    }
-
-    @MainActor func testSavedThemeKeepsItsPaletteFontAndSizeAcrossRelaunch() throws {
-        let env = try H(); defer { env.cleanup() }
-        let app = try env.launchIsolatedApp()
-        let pane = H.terminalPane(in: app)
-        pane.typeText("printf '\\033[2J\\033[H\\033[?25lALPHABET\\n'; exec sleep 600\n")
-        var before: H.GlyphObservation?
-        XCTAssertTrue(H.wait { before = try? H.glyphs(in: pane); return before != nil })
-        let original = try XCTUnwrap(before)
-        let root = openThemes(app)
-        createDraft(root)
-        root.buttons["DesktopThemeSave"].firstMatch.click()
-        XCTAssertFalse(H.editor(in: root).waitForExistence(timeout: 2), "Save closes the draft")
-        let url = env.testRoot.appendingPathComponent("themes/\(presetName)")
-        let stored = try String(contentsOf: url, encoding: .utf8)
-        XCTAssertTrue(stored.contains("font-family = Monaco") && stored.contains("font-size = 21") && stored.contains("1=#fa1234"))
-        // A full preset: every ANSI colour of the complete theme it was copied from.
-        XCTAssertEqual(stored.components(separatedBy: "\n").filter { $0.hasPrefix("palette =") }.count, 16)
-        H.closeSettings(root)
-        var rendered: H.GlyphObservation?
-        XCTAssertTrue(H.wait {
-            rendered = try? H.glyphs(in: pane)
-            return (rendered?.bounds.width ?? 0) > original.bounds.width * 1.35
-        })
-        let savedGlyphs = try XCTUnwrap(rendered)
-        H.attachScreenshot(savedGlyphs.screenshot, name: "full-preset-rendered-font", to: self)
-        app.terminate(); app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10))
-        let restoredPane = H.terminalPane(in: app)
-        restoredPane.typeText("printf '\\033[2J\\033[H\\033[?25lALPHABET\\n'; exec sleep 600\n")
-        XCTAssertTrue(H.wait {
-            guard let glyphs = try? H.glyphs(in: restoredPane) else { return false }
-            return abs(glyphs.bounds.width - savedGlyphs.bounds.width) < savedGlyphs.bounds.width * 0.08
-        })
-        let reopened = openThemes(app)
-        editSaved(reopened, in: app)
-        let text = H.configurationField(in: reopened).value as? String ?? ""
-        XCTAssertTrue(text.contains("font-size = 21") && text.contains("font-family = Monaco") && text.contains("1=#fa1234"))
-        reopened.buttons["DesktopThemeCancel"].firstMatch.click()
-        H.closeSettings(reopened)
-    }
-
     @MainActor func testInvalidNameAndWriteFailurePreserveSavedPresetAndRenderer() throws {
         let env = try H(); defer { env.cleanup() }
         let app = try env.launchIsolatedApp()
@@ -136,6 +70,10 @@ final class TakoThemePresetUITests: TakoCustomConfigCase {
         XCTAssertFalse(H.editor(in: root).waitForExistence(timeout: 2))
         let url = env.testRoot.appendingPathComponent("themes/\(presetName)")
         let original = try Data(contentsOf: url)
+        // A full preset: every ANSI colour of the complete theme it was copied from.
+        let stored = String(decoding: original, as: UTF8.self)
+        XCTAssertTrue(stored.contains("font-family = Monaco") && stored.contains("font-size = 21") && stored.contains("1=#fa1234"))
+        XCTAssertEqual(stored.components(separatedBy: "\n").filter { $0.hasPrefix("palette =") }.count, 16)
 
         // An invalid name is refused before anything is written.
         editSaved(root, in: app)

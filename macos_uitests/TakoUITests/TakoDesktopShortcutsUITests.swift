@@ -29,7 +29,8 @@ final class TakoDesktopShortcutsUITests: TakoDesktopDesignCase {
         XCTAssertTrue(conflict.waitForExistence(timeout: 5))
         XCTAssertEqual(paneIDs(in: app), [paneID], "A recorded key must not create a terminal")
         captureSettings(app, name: "Shortcut conflict names the existing owner")
-        app.buttons["DesktopShortcutConflictCancel"].firstMatch.click()
+        // The keys answer the question here; scripts/e2e `settings-conflict` clicks its buttons.
+        app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(conflict.waitForNonExistence(timeout: 5))
         let before = try String(contentsOf: designConfig, encoding: .utf8)
         XCTAssertFalse(before.contains("keybind ="), "Cancelling must preserve the default bindings")
@@ -37,7 +38,7 @@ final class TakoDesktopShortcutsUITests: TakoDesktopDesignCase {
         record.click()
         app.typeKey("d", modifierFlags: [.command, .shift])
         XCTAssertTrue(conflict.waitForExistence(timeout: 5))
-        app.buttons["DesktopShortcutConflictConfirm"].firstMatch.click()
+        app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(conflict.waitForNonExistence(timeout: 5))
         let assigned = try String(contentsOf: designConfig, encoding: .utf8)
         XCTAssertTrue(assigned.contains("new_split:right"))
