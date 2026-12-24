@@ -38,45 +38,12 @@ extension SecretHygieneTests {
             try redactor.addPattern("([0-9]+)+")
         }
 
-        // 1. Text redaction in exported snapshot scrollback
+        // Text redaction in exported snapshot scrollback
         let originalText = "Authentication succeeded with sk-ant-api03-abcdef123456 and header Bearer eyJhbGciOiJIUzI1NiJ9. Welcome!"
         let redactedText = redactor.redact(originalText)
         #expect(redactedText == "Authentication succeeded with [REDACTED] and header [REDACTED]. Welcome!")
         #expect(!redactedText.contains("sk-ant"))
         #expect(!redactedText.contains("eyJhbGci"))
-
-        // 2. Binary checkpoint data redaction with CRC32 update
-        let payloadString = "Session log: user authenticated with sk-ant-api03-abcdef123456 token."
-        let payloadBytes = [UInt8](payloadString.utf8)
-        let initialCRC = SessionSnapshotRedactor.computeCRC32(data: payloadBytes)
-
-        var checkpoint = Data("TKCK".utf8)
-        var version: UInt32 = 5
-        var flags: UInt32 = 0
-        var payloadLen: UInt32 = UInt32(payloadBytes.count)
-        var crcLE = initialCRC.littleEndian
-
-        withUnsafeBytes(of: &version) { checkpoint.append(contentsOf: $0) }
-        withUnsafeBytes(of: &flags) { checkpoint.append(contentsOf: $0) }
-        withUnsafeBytes(of: &payloadLen) { checkpoint.append(contentsOf: $0) }
-        withUnsafeBytes(of: &crcLE) { checkpoint.append(contentsOf: $0) }
-        checkpoint.append(contentsOf: payloadBytes)
-
-        #expect(checkpoint.count == 20 + payloadBytes.count)
-
-        // Redact binary checkpoint
-        let redactedCheckpoint = redactor.redact(checkpoint: checkpoint)
-        #expect(redactedCheckpoint.count == checkpoint.count)
-
-        // Secret should not be present in redacted data
-        let redactedDataString = String(decoding: redactedCheckpoint, as: UTF8.self)
-        #expect(!redactedDataString.contains("sk-ant-api03-abcdef123456"))
-
-        // Header checksum must match the new masked payload
-        let newPayload = [UInt8](redactedCheckpoint.dropFirst(20))
-        let expectedCRC = SessionSnapshotRedactor.computeCRC32(data: newPayload)
-        let headerCRC = redactedCheckpoint.dropFirst(16).prefix(4).withUnsafeBytes { $0.load(as: UInt32.self) }
-        #expect(headerCRC == expectedCRC)
     }
 
     // MARK: - Real Terminal Checkpoint Cell Redaction & Import Test
@@ -102,7 +69,7 @@ extension SecretHygieneTests {
         #expect(checkpoint.prefix(4) == Data("TKCK".utf8))
 
         // Redact the real binary checkpoint
-        let redactedCheckpoint = redactor.redact(checkpoint: checkpoint)
+        let redactedCheckpoint = try #require(redactor.current.redact(checkpoint: checkpoint))
 
         // The raw secret should no longer appear anywhere in the checkpoint binary data
         let rawCheckpointString = String(decoding: redactedCheckpoint, as: UTF8.self)

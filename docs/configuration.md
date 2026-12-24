@@ -205,7 +205,7 @@ A theme sets many of these at once. A line in the config wins over the theme.
 | `session-persistence` | true or false | `false` | Experimental: shells keep running after Tako quits and are attached again. |
 | `confirm-close-surface` | `true`, `always`, `false` | `true` | Ask before closing a terminal: while a program runs, always, or never. |
 | `remote-control` | `local`, `on`, `off`, in any case | `local` | Who may use `takoctl`: programs in Tako's own panes, every program you run, or nobody. |
-| `snapshot-redact-pattern` | a regular expression | the built-in patterns | Text to hide in saved screens. Repeatable. `snapshot-redaction-pattern` is another name for it. |
+| `snapshot-redact-pattern` | a regular expression | none | Text to hide in saved screens, where stars take its place. A pattern sees one line at a time, with all the rows that it is wrapped over. When the patterns change, the screens that are saved already are searched again. Repeatable. `snapshot-redaction-pattern` is another name for it. |
 
 ## Commands and notifications
 

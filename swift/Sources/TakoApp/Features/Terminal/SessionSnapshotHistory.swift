@@ -65,7 +65,7 @@ extension SessionSnapshotStore {
             info.st_uid == getuid() && info.st_mode & 0o077 == 0
     }
 
-    private static func isOwnedHistory(_ url: URL) -> Bool {
+    static func isOwnedHistory(_ url: URL) -> Bool {
         var info = stat()
         return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR && info.st_uid == getuid()
     }

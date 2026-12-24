@@ -30,7 +30,7 @@ let package = Package(
     // does not exist on 13.
     platforms: [.macOS(.v14), .iOS(.v17)],
     dependencies: [
-        .package(url: "https://github.com/alex09x/tako-core.git", exact: "0.2.2"),
+        .package(url: "https://github.com/alex09x/tako-core.git", exact: "0.4.0"),
     ],
     targets: [
         // App shim targets (see ../ARCHITECTURE.md).

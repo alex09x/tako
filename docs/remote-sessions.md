@@ -120,7 +120,7 @@ tako remote run build-mac review --cwd /Users/me/project -- codex
 tako remote close build-mac review
 ```
 
-The app builds against the published Rust and Swift clients from TakoCore 0.2.2.
+The app builds against the published Rust and Swift clients from TakoCore 0.4.0.
 The builder verifies its three host archives against `packaging/remote-tools.json`
 and includes a local server helper. No sibling checkout is required.
 For a short command use `remote run` or its
@@ -193,7 +193,7 @@ The command `tako connect HOST` lists sessions and adding NAME attaches.
 ## TRP 1
 
 Read the [wire specification](https://takocore.com/trp/) and the
-[SDK guide](https://github.com/alex09x/tako-core/tree/v0.2.2/remote).
+[SDK guide](https://github.com/alex09x/tako-core/tree/v0.4.0/remote).
 
 SSH runs a fixed command, `exec "$HOME/.local/bin/tako" server connect`.
 Every frame begins with ASCII TR1, one byte of kind, a big-endian u32 stream

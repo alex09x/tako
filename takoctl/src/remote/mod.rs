@@ -57,7 +57,13 @@ fn dispatch(argv: &[String]) -> Option<ExitCode> {
         eprintln!("tako: {}", result.unwrap_or_else(|e| e));
         return Some(ExitCode::FAILURE);
     }
-    commands::dispatch(argv, signals::mirror)
+    commands::dispatch(
+        argv,
+        tako_client::Callbacks {
+            signal: signals::mirror,
+            grid: |_| {},
+        },
+    )
 }
 
 pub fn entry(args: Vec<String>) -> ExitCode {

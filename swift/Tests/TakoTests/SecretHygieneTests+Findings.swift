@@ -47,7 +47,7 @@ extension SecretHygieneTests {
         core.feed(bytes: Data("\u{1b}]133;A\u{07}SUPER_SECRET_987654321\u{1b}]133;B\u{07}\r\n".utf8))
         let checkpoint = try core.checkpointExport(flags: 0, maxBytes: 0)
 
-        let redactedCheckpoint = redactor.redact(checkpoint: checkpoint)
+        let redactedCheckpoint = try #require(redactor.current.redact(checkpoint: checkpoint))
         let redactedStr = String(decoding: redactedCheckpoint, as: UTF8.self)
         #expect(!redactedStr.contains("SUPER_SECRET_987654321"))
 

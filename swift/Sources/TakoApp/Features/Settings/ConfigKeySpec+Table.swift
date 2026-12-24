@@ -145,7 +145,7 @@ extension ConfigKeySpec {
             TerminalRegexTrigger.parse(line: $0).map { isPattern($0.pattern) } ?? false
         }, note: "none"),
         .init("passive-regex-triggers", .bool(), "true"),
-        .init("snapshot-redact-pattern", .checked("a regular expression", isPattern), note: "only the built-in patterns"),
+        .init("snapshot-redact-pattern", .checked("a regular expression", isPattern), note: "none"),
 
         // Updates
         .init("auto-update", .words(["on", "off", "check", "download"], anyCase: true), "on"),

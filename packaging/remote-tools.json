@@ -1,23 +1,23 @@
 {
-  "version": "0.2.2",
+  "version": "0.4.0",
   "platforms": {
     "linux-arm64": {
-      "archive": "tako-remote-0.2.2-linux-arm64.tar.gz",
-      "sha256": "782462143a2bcc6262d1ab81e7d2ac1b9c41caafddff93e586815bf61267d865",
-      "tako": "e81759f2791302808caa928ebed1fe1ba00fe09b702f56e24437e4dc066b2c0b",
-      "tako-session": "af542bf17bde6a2f886eedf8a9fafa75c340763d52fbf904f7390f415335042d"
+      "archive": "tako-remote-0.4.0-linux-arm64.tar.gz",
+      "sha256": "f8f23604a7b007b815e76493e0b8e470d635c32a5710b18b20d69c7098ddda09",
+      "tako": "7abc2b4656ef60c599f6fbaa46bd5e3d41d3b788858d9a92ee1dc7cd3d5f882c",
+      "tako-session": "6e0d6ee38c923c4eaf7b514500b059de4552bc151403d998ee560f7562038bba"
     },
     "linux-x86_64": {
-      "archive": "tako-remote-0.2.2-linux-x86_64.tar.gz",
-      "sha256": "3c476f3c037eb3f34503925e93f6d28af86146655bc83c26609b6f11b3259616",
-      "tako": "e8bb156dcda288da43aa2c42d81532627da453aae63aeda66f32ec3c24312653",
-      "tako-session": "a59245af3df23b209b5dc243de99da402fe0455c7995558a72eb792c2619f97c"
+      "archive": "tako-remote-0.4.0-linux-x86_64.tar.gz",
+      "sha256": "8a23ab52079f16917e1d9b52ca6018297b2c5399d2d44965ece849baf1a0b487",
+      "tako": "3433c23e3a486dca71e9ce5eda0f0a39db17ed751bae805c298f47cb93eaa2e5",
+      "tako-session": "f537ecbee60842deb135665c591b27ff1d97c9310f671d5e2b622487d28abf67"
     },
     "macos-arm64": {
-      "archive": "tako-remote-0.2.2-macos-arm64.zip",
-      "sha256": "3b87a4807a0de1b8df6338eaac9b20a12919b7a376de2f1baacea6f017a5c9ef",
-      "tako": "2e53a19b3c3f7c7eee3ed60fd7622c67e8004eb5eece8edfd1d5dd1eeb77bbe7",
-      "tako-session": "4c0ed1085dd882bac938a8091717c76acc98cf6ea309f0b3512a95651f46a090"
+      "archive": "tako-remote-0.4.0-macos-arm64.zip",
+      "sha256": "814c58e6108d9f0c20321843c08311c02bfd24463020411b5950143e932828df",
+      "tako": "29b637af8d7d511fe6b528b6da8e45ee24f900682d5775a1d7c398ec6b8621ca",
+      "tako-session": "c39db8ed837427e698b9dbf1f51ae1e173fb4a08268634053b75e7af3fca366c"
     }
   }
 }

@@ -319,6 +319,7 @@ extension Tako.SurfaceView {
                                 let text = NSPasteboard.general.string(forType: .string) ?? ""
                                 let replyOutcome = self.core.feedWithOutcome(bytes: Data("\u{1b}]52;c;\(Data(text.utf8).base64EncodedString())\u{07}".utf8))
                                 if !replyOutcome.output.isEmpty { self.pty?.write(replyOutcome.output) }
+                            case .sizeRequest: break
                             case .contextPush, .contextPop, .contextClear:
                                 self.updateContextState()
                                 self.publishEvent(type: "context", payload: self.currentContextPayload())

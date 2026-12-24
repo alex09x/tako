@@ -1,18 +1,18 @@
 {
   "name": "tako-session",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": "https://github.com/alex09x/tako-core",
-  "tag": "session-v0.1.0",
-  "commit": "0cd5fe165b9204d1d9284b01d701795e32638ec8",
+  "tag": "session-v0.2.0",
+  "commit": "4dd836d7a03d31a00afaaf3c809abfaa8f9e4d7d",
   "guardedProtocol": 3,
   "executables": {
     "macos-arm64": {
       "asset": "tako-session-macos-arm64",
-      "sha256": "d0baa5be1101b81d0510fed4c03d28c1af87fc15b1dbc36ce48a16fa84d053a9"
+      "sha256": "44c6ca42067d3ee7f8c3153a60419ad8deb559e89c4f8915ffa0f46d3c3dee97"
     },
     "linux-x86_64": {
       "asset": "tako-session-linux-x86_64",
-      "sha256": "fad51c6845a3e4d0a743cdae6fac886bcbd0596caec07aba56c4d4e5708bd254"
+      "sha256": "962be007770e8e37679fae4e1d929a28d8f31b458a836c5f30e6e3ba864d21f4"
     }
   },
   "notices": {

@@ -97,26 +97,31 @@ final class SessionSnapshotStore {
         directory.appendingPathComponent(id.uuidString).appendingPathExtension("snapshot")
     }
 
-    /// Layout: "TKS1", the save time as little-endian seconds since 1970
-    /// (Float64 bits), then the checkpoint. Written atomically, mode 0600.
     func write(_ snapshot: SessionSnapshot, id: UUID) throws {
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700])
-        var data = Data(Self.magic)
+        try Self.write(snapshot, to: url(for: id))
+    }
+
+    /// Layout: "TKS1", the save time as little-endian seconds since 1970
+    /// (Float64 bits), then the checkpoint. Written atomically, mode 0600.
+    static func write(_ snapshot: SessionSnapshot, to target: URL) throws {
+        var data = Data(magic)
         withUnsafeBytes(of: snapshot.savedAt.timeIntervalSince1970.bitPattern.littleEndian) {
             data.append(contentsOf: $0)
         }
         data.append(snapshot.checkpoint)
-        let target = url(for: id)
         try data.write(to: target, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
     }
 
-    func read(id: UUID) -> SessionSnapshot? {
-        guard let data = try? Data(contentsOf: url(for: id)),
-              data.count > 12, Array(data.prefix(4)) == Self.magic
-        else { return nil }
+    func read(id: UUID) -> SessionSnapshot? { try? Self.read(url(for: id)) }
+
+    /// Nil if the file has something else.
+    static func read(_ file: URL) throws -> SessionSnapshot? {
+        let data = try Data(contentsOf: file)
+        guard data.count > 12, Array(data.prefix(4)) == magic else { return nil }
         var bits: UInt64 = 0
         for (i, byte) in data.dropFirst(4).prefix(8).enumerated() {
             bits |= UInt64(byte) << (8 * UInt64(i))
@@ -170,6 +175,10 @@ final class SessionSnapshotSaver {
     let store: SessionSnapshotStore
     /// The parse count each tab had when it was last written.
     private var written: [UUID: UInt64] = [:]
+    /// The patterns whose matches are hidden in what was written.
+    private var hiddenPatterns: [String]?
+    /// Hides them in what was stored before.
+    private var search: Task<Void, Never>?
     /// Monotonic token per pane to ensure out-of-order or stale async saves never commit.
     private var activeTokens: [UUID: UInt64] = [:]
     /// Surfaces seen in this run, including restored ones before their first save.
@@ -234,6 +243,16 @@ final class SessionSnapshotSaver {
             preservedBeforeWrite = []
             return
         }
+        // They can change before a screen below is searched.
+        let patterns = SessionSnapshotRedactor.shared.current
+        if patterns.texts != hiddenPatterns {
+            // Every screen is written again. What the search cannot do now, it
+            // does after the next launch.
+            hiddenPatterns = patterns.texts
+            written = [:]
+            search?.cancel()
+            search = store.search(for: patterns) { [weak self] in self?.reportSaveFailure($0) }
+        }
         let share = surfaces.isEmpty ? 0 : settings.limit / UInt64(surfaces.count)
         var live = Set<UUID>()
         for surface in surfaces {
@@ -285,13 +304,15 @@ final class SessionSnapshotSaver {
                 let token = (activeTokens[surfaceId] ?? 0) + 1
                 activeTokens[surfaceId] = token
                 if asynchronous {
-                    let currentStore = self.store
                     writeQueue.async { [weak self] in
-                        let sanitizedCheckpoint = SessionSnapshotRedactor.shared.redact(checkpoint: checkpoint)
+                        let redacted = patterns.redact(checkpoint: checkpoint)
                         Task { @MainActor [weak self] in
                             guard let self = self else { return }
                             // Only commit if the captured token is still current (not superseded or invalidated)
                             guard self.activeTokens[surfaceId] == token else { return }
+                            // Since a change of the patterns this one may show
+                            // too much. The next save writes them all.
+                            guard SessionSnapshotRedactor.shared.patterns == patterns.texts else { return }
                             if let s = surfaces.first(where: { $0.id == surfaceId }) {
                                 if SecureInput.shared.isSecure(for: s) || s.isSecureInput {
                                     self.store.remove(id: surfaceId)
@@ -300,26 +321,13 @@ final class SessionSnapshotSaver {
                                 }
                                 if s.hadPersistentSession && !(s.persistence?.confirmedLive ?? false) { return }
                             }
-                            do {
-                                try self.preservePreviousIfNeeded(id: surfaceId)
-                                try currentStore.write(SessionSnapshot(savedAt: now, checkpoint: sanitizedCheckpoint), id: surfaceId)
-                                self.written[surfaceId] = generation
-                            } catch {
-                                self.written[surfaceId] = nil
-                                self.reportSaveFailure(error)
-                            }
+                            self.write(redacted, id: surfaceId, generation: generation, savedAt: now)
                         }
                     }
                 } else {
-                    do {
-                        let sanitizedCheckpoint = SessionSnapshotRedactor.shared.redact(checkpoint: checkpoint)
-                        try preservePreviousIfNeeded(id: surfaceId)
-                        try store.write(SessionSnapshot(savedAt: now, checkpoint: sanitizedCheckpoint), id: surfaceId)
-                        written[surfaceId] = generation
-                    } catch {
-                        written[surfaceId] = nil
-                        reportSaveFailure(error)
-                    }
+                    // Tako is quitting and waits for this.
+                    let redacted = patterns.redact(checkpoint: checkpoint, timeout: 2)
+                    write(redacted, id: surfaceId, generation: generation, savedAt: now)
                 }
             }
         }
@@ -330,6 +338,24 @@ final class SessionSnapshotSaver {
         observed = live
         written = written.filter { live.contains($0.key) }
         activeTokens = activeTokens.filter { live.contains($0.key) }
+    }
+
+    /// Without a checkpoint nobody could tell what is secret in it. The tab
+    /// then has no saved screen until it shows something else. The one from
+    /// the last launch stays in the history.
+    private func write(_ checkpoint: Data?, id: UUID, generation: UInt64, savedAt now: Date) {
+        do {
+            try preservePreviousIfNeeded(id: id)
+            if let checkpoint {
+                try store.write(SessionSnapshot(savedAt: now, checkpoint: checkpoint), id: id)
+            } else {
+                try? FileManager.default.removeItem(at: store.url(for: id))
+            }
+            written[id] = generation
+        } catch {
+            written[id] = nil
+            reportSaveFailure(error)
+        }
     }
 
     private func preservePreviousIfNeeded(id: UUID) throws {

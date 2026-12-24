@@ -11,15 +11,20 @@
 import Foundation
 import TakoCoreUI
 
-
 /// Manages user-defined regex redaction patterns for persisted session snapshots (G5).
 /// Patterns match sensitive strings (e.g. API keys, bearer tokens) and replace them with `[REDACTED]` or cell masks.
 public final class SessionSnapshotRedactor: @unchecked Sendable {
     public static let shared = SessionSnapshotRedactor()
 
+    /// The patterns at one moment, ready to search with. Whoever tells later
+    /// what was searched for needs the same ones from the beginning to the end.
+    struct Patterns: Sendable {
+        fileprivate(set) var texts: [String] = []
+        fileprivate(set) var regexes: [NSRegularExpression] = []
+    }
+
     private let lock = NSLock()
-    private var patternStrings: [String] = []
-    private var compiledRegexes: [NSRegularExpression] = []
+    private var stored = Patterns()
 
     public init() {}
 
@@ -31,19 +36,18 @@ public final class SessionSnapshotRedactor: @unchecked Sendable {
         return TerminalRegexTrigger.isSafePattern(pattern).isSafe
     }
 
-    /// All configured redaction pattern strings.
-    public var patterns: [String] {
+    /// The patterns as they are now.
+    var current: Patterns {
         lock.lock()
         defer { lock.unlock() }
-        return patternStrings
+        return stored
     }
 
+    /// All configured redaction pattern strings.
+    public var patterns: [String] { current.texts }
+
     /// Whether any redaction patterns are currently registered.
-    public var hasPatterns: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return !compiledRegexes.isEmpty
-    }
+    public var hasPatterns: Bool { !patterns.isEmpty }
 
     /// Adds a user-defined redaction pattern with complexity and safety validation.
     @discardableResult
@@ -58,9 +62,9 @@ public final class SessionSnapshotRedactor: @unchecked Sendable {
         let regex = try NSRegularExpression(pattern: trimmed, options: [])
         lock.lock()
         defer { lock.unlock() }
-        if !patternStrings.contains(trimmed) {
-            patternStrings.append(trimmed)
-            compiledRegexes.append(regex)
+        if !stored.texts.contains(trimmed) {
+            stored.texts.append(trimmed)
+            stored.regexes.append(regex)
             return true
         }
         return false
@@ -70,38 +74,32 @@ public final class SessionSnapshotRedactor: @unchecked Sendable {
     public func setPatterns(_ patterns: [String]) {
         lock.lock()
         defer { lock.unlock() }
-        var validStrings: [String] = []
-        var validRegexes: [NSRegularExpression] = []
+        var valid = Patterns()
         for p in patterns {
             let trimmed = p.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty, Self.isPatternSafe(trimmed) else { continue }
             if let regex = try? NSRegularExpression(pattern: trimmed, options: []) {
-                if !validStrings.contains(trimmed) {
-                    validStrings.append(trimmed)
-                    validRegexes.append(regex)
+                if !valid.texts.contains(trimmed) {
+                    valid.texts.append(trimmed)
+                    valid.regexes.append(regex)
                 }
             }
         }
-        self.patternStrings = validStrings
-        self.compiledRegexes = validRegexes
+        stored = valid
     }
 
     /// Clears all redaction patterns.
     public func clearPatterns() {
         lock.lock()
         defer { lock.unlock() }
-        patternStrings.removeAll()
-        compiledRegexes.removeAll()
+        stored = Patterns()
     }
 
     /// Redacts all matches in a text string, replacing them with `[REDACTED]`.
     /// Bounded by a deadline and line chunking to prevent terminal output from hanging session export.
     /// Fails closed on timeout by replacing the unprocessed remainder with `[REDACTED]`.
     public func redact(_ text: String, timeout: TimeInterval = 0.5) -> String {
-        lock.lock()
-        let regexes = compiledRegexes
-        lock.unlock()
-
+        let regexes = current.regexes
         guard !regexes.isEmpty, !text.isEmpty else { return text }
 
         if timeout <= 0 {
@@ -326,73 +324,5 @@ public final class SessionSnapshotRedactor: @unchecked Sendable {
         }
 
         return (chunkedLine, false)
-    }
-
-    /// Redacts matching sensitive patterns in binary checkpoint data.
-    /// Parses decoded cell text from terminal grids and re-encodes the checkpoint with valid structure and CRC32.
-    public func redact(checkpoint: Data) -> Data {
-        lock.lock()
-        let regexes = compiledRegexes
-        lock.unlock()
-
-        guard !regexes.isEmpty, checkpoint.count >= 20 else { return checkpoint }
-
-        // Check TKCK magic
-        guard checkpoint.prefix(4) == Data("TKCK".utf8) else {
-            return checkpoint
-        }
-
-        let version = checkpoint.subdata(in: 4..<8).withUnsafeBytes { $0.load(as: UInt32.self) }
-        let flags = checkpoint.subdata(in: 8..<12).withUnsafeBytes { $0.load(as: UInt32.self) }
-        let payload = checkpoint.subdata(in: 20..<checkpoint.count)
-
-        var engine = CheckpointRedactionEngine(input: payload, version: version, regexes: regexes)
-        guard let newPayload = engine.redactPayload() else {
-            return fallbackRedactBytes(checkpoint: checkpoint, regexes: regexes)
-        }
-
-        var result = Data("TKCK".utf8)
-        var verLE = version.littleEndian
-        withUnsafeBytes(of: &verLE) { result.append(contentsOf: $0) }
-        var flagsLE = flags.littleEndian
-        withUnsafeBytes(of: &flagsLE) { result.append(contentsOf: $0) }
-        var payloadLenLE = UInt32(newPayload.count).littleEndian
-        withUnsafeBytes(of: &payloadLenLE) { result.append(contentsOf: $0) }
-        var crcLE = Self.computeCRC32(data: [UInt8](newPayload)).littleEndian
-        withUnsafeBytes(of: &crcLE) { result.append(contentsOf: $0) }
-        result.append(newPayload)
-        return result
-    }
-
-    private func fallbackRedactBytes(checkpoint: Data, regexes: [NSRegularExpression]) -> Data {
-        var mutable = checkpoint
-        let payloadStart = 20
-        guard mutable.count > payloadStart else { return checkpoint }
-        let payloadData = mutable.subdata(in: payloadStart..<mutable.count)
-        guard let latin1String = String(data: payloadData, encoding: .isoLatin1) else {
-            return checkpoint
-        }
-        var didModify = false
-        var modifiedPayload = [UInt8](payloadData)
-        for regex in regexes {
-            let nsRange = NSRange(location: 0, length: latin1String.utf16.count)
-            let matches = regex.matches(in: latin1String, options: [], range: nsRange)
-            for match in matches {
-                guard let range = Range(match.range, in: latin1String) else { continue }
-                let startOffset = latin1String.utf8.distance(from: latin1String.startIndex, to: range.lowerBound)
-                let matchLen = latin1String.utf8.distance(from: range.lowerBound, to: range.upperBound)
-                guard startOffset >= 0, startOffset + matchLen <= modifiedPayload.count else { continue }
-                for i in 0..<matchLen {
-                    modifiedPayload[startOffset + i] = 0x2A
-                }
-                didModify = true
-            }
-        }
-        if didModify {
-            mutable.replaceSubrange(payloadStart..<mutable.count, with: modifiedPayload)
-            var crcLE = Self.computeCRC32(data: modifiedPayload).littleEndian
-            withUnsafeBytes(of: &crcLE) { mutable.replaceSubrange(16..<20, with: $0) }
-        }
-        return mutable
     }
 }
