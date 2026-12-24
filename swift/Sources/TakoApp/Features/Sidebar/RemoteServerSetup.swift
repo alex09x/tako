@@ -69,15 +69,24 @@ extension RemoteSessions {
             actions.addItem(SidebarMenuAction(active ? "Disconnect" : "Connect", binding: "") { [weak self, weak window] in
                 if active { self?.hide(host) } else { self?.start(host, in: window) }
             })
+            if outdated[host] != nil {
+                actions.addItem(SidebarMenuAction("Update Tako Server…", binding: "") { [weak self, weak window] in
+                    self?.promptUpdate(host, in: window)
+                })
+            }
             actions.addItem(SidebarMenuAction("Forget Server…", binding: "") { [weak self, weak window] in
                 self?.promptForget(host, in: window)
             })
             server.submenu = actions
-            server.isEnabled = !pending.contains(host) && !creating.contains(host) && !forgetting.contains(host)
+            server.isEnabled = !isBusy(host)
             options.addItem(server)
         }
         manage.submenu = options
         menu.addItem(manage)
+    }
+
+    func isBusy(_ host: Host) -> Bool {
+        [pending, creating, forgetting, updating].contains { $0.contains(host) }
     }
 
     func prompt(in window: NSWindow?) {
@@ -102,7 +111,7 @@ extension RemoteSessions {
     }
 
     func connect(_ host: Host, in window: NSWindow) async -> Bool {
-        guard !forgetting.contains(host), pending.insert(host).inserted else { return false }
+        guard !forgetting.contains(host), !updating.contains(host), pending.insert(host).inserted else { return false }
         let generation = epoch(host)
         defer { pending.remove(host) }
         do {
@@ -113,6 +122,9 @@ extension RemoteSessions {
                     lines: TUIText.plain(message, width: 52),
                     choices: [.init(title: "Cancel", kind: .normal), .init(title: "Install", kind: .primary)],
                     selected: 0, cancelIndex: 0, theme: nil) == 1
+            } update: {
+                if !postponed.contains(host) { await offerUpdate(host, in: window) }
+                return window.isVisible && epoch(host) == generation
             }
             guard ready, window.isVisible, epoch(host) == generation else { return false }
             await beginConnection(host, in: window)
@@ -141,18 +153,16 @@ extension RemoteSessions {
         catch { NSLog("Tako: server layout unavailable, keeping session list") }
     }
 
-    func prepare(_ host: Host, confirm: (String, String) async -> Bool) async throws -> Bool {
-        struct Probe: Decodable {
-            let installed: Bool
-            let target: String
-            let availableVersion: String?
-            let version: String?
-        }
+    /// Tools that are there can be too old for this Tako, so `update` comes
+    /// before their check. It says whether to go on.
+    func prepare(_ host: Host, confirm: (String, String) async -> Bool,
+                 update: () async -> Bool = { true }) async throws -> Bool {
         struct Status: Decodable { let runtime: Bool; let version: Int }
-        let check = try await run(host, ["server", "probe"], as: Probe.self)
-        if !check.installed {
-            guard let version = check.availableVersion ?? check.version,
-                  await confirm(check.target, version) else { return false }
+        let check = try await probe(host)
+        if check.installed {
+            guard await update() else { return false }
+        } else {
+            guard await confirm(check.target, check.availableVersion) else { return false }
             struct Installed: Decodable { let target: String }
             _ = try await run(host, ["server", "install"], as: Installed.self, timeout: 120)
         }

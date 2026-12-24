@@ -7,11 +7,11 @@
 
 #[cfg(target_os = "macos")]
 mod anchor;
-mod install;
 mod pane;
 mod signals;
 #[cfg(test)]
 mod tests;
+mod tools;
 use std::process::ExitCode;
 use tako_client::FEATURES;
 use tako_client::commands::{self, HELP};
@@ -28,13 +28,14 @@ fn dispatch(argv: &[String]) -> Option<ExitCode> {
         ["--json", rest @ ..] => (true, rest),
         other => (false, other),
     };
-    if let ["server", action @ ("install" | "probe"), host, files @ ..] = args {
-        let result = match *action {
-            "probe" if files.is_empty() => install::probe(host),
-            "probe" => Err("expected server probe HOST".into()),
-            _ => install::install(host, files),
-        };
-        return Some(match result {
+    if let [
+        "server",
+        action @ ("probe" | "install" | "update"),
+        host,
+        files @ ..,
+    ] = args
+    {
+        return Some(match tools::run(action, host, files) {
             Ok(result) => {
                 if json {
                     println!("{}", serde_json::json!({"ok":true,"result":result}));
@@ -109,7 +110,7 @@ pub fn entry(args: Vec<String>) -> ExitCode {
         .is_some_and(|v| v == "tako");
     if unified && (argv.is_empty() || matches!(argv[0].as_str(), "help" | "--help" | "-h")) {
         println!(
-            "tako · terminal and remote sessions\n{HELP}\n  tako server probe HOST\n  tako server install HOST [CLI_PATH SESSION_PATH]\n{}",
+            "tako · terminal and remote sessions\n{HELP}\n  tako server probe HOST\n  tako server install HOST [CLI_PATH SESSION_PATH]\n  tako server update HOST [CLI_PATH SESSION_PATH]\n{}",
             crate::USAGE
         );
         return ExitCode::SUCCESS;

@@ -68,6 +68,13 @@ final class RemoteSessions: ObservableObject {
     @Published var order: [String] = []
     @Published var pending: Set<Host> = []
     @Published var forgetting: Set<Host> = []
+    @Published var updating: Set<Host> = []
+    /// The hosts whose tools are older than the ones this Tako brings.
+    @Published var outdated: [Host: Probe] = [:]
+    /// Those that were asked about their tools since they can be reached, and
+    /// those that the user did not want to update.
+    var probed: Set<Host> = []
+    var postponed: Set<Host> = []
     private let interval: (Group) -> Duration
 
     init(defaults: UserDefaults? = nil, tool: @escaping () -> String? = { CommandLineTool.bundled },
@@ -140,6 +147,7 @@ final class RemoteSessions: ObservableObject {
         if snapshot.failure != nil { snapshot.rows = groups[i].rows }
         if groups[i] != snapshot { groups[i] = snapshot }
         resumePending(snapshot)
+        if snapshot.failure == nil { lookForUpdate(snapshot.host) } else { probed.remove(snapshot.host) }
     }
 
     func refresh(_ host: Host, automatic: Bool = false) {

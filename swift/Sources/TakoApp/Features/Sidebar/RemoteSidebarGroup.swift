@@ -24,10 +24,10 @@ struct RemoteSidebarGroup: View {
     private var key: String { "ssh/" + host.id }
     private var collapsed: Bool { store.collapsed.contains(host) }
     private var connected: Bool { store.groups.contains { $0.host == host } }
-    private var busy: Bool { store.pending.contains(host) || store.creating.contains(host) || store.forgetting.contains(host) }
+    private var busy: Bool { store.isBusy(host) }
 
     var connectionState: SidebarServerMark.State {
-        if store.pending.contains(host) || group.loading { return .busy }
+        if store.pending.contains(host) || store.updating.contains(host) || group.loading { return .busy }
         if !connected { return .offline }
         return group.failure == nil ? .connected : .failed
     }
@@ -36,7 +36,9 @@ struct RemoteSidebarGroup: View {
         VStack(spacing: 0) {
             header
             if !collapsed {
-                if store.pending.contains(host) || store.creating.contains(host) || group.loading {
+                if store.updating.contains(host) {
+                    Text("Updating Tako Server…")
+                } else if store.pending.contains(host) || store.creating.contains(host) || group.loading {
                     Text(store.creating.contains(host) ? "Starting shell…" : "Connecting…")
                 } else if let failure = group.failure {
                     Button("Offline · Retry") { store.start(host, in: window) }.help(failure)
@@ -95,6 +97,9 @@ struct RemoteSidebarGroup: View {
             Button("Disconnect") { store.hide(host) }.disabled(busy)
         } else {
             Button("Connect") { store.start(host, in: window) }.disabled(busy)
+        }
+        if store.outdated[host] != nil {
+            Button("Update Tako Server…") { store.promptUpdate(host, in: window) }.disabled(busy)
         }
         Button("Forget Server…") { store.promptForget(host, in: window) }.disabled(busy)
     }

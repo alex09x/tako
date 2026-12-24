@@ -44,6 +44,9 @@ extension RemoteSessions {
         defaults?.set(saved.map(\.destination), forKey: Self.savedKey)
         pause(host, false)
         collapsed.remove(host)
+        outdated[host] = nil
+        probed.remove(host)
+        postponed.remove(host)
         order.removeAll { $0 == "ssh/" + host.id }
         defaults?.set(order, forKey: "RemoteSidebarOrder")
         if let defaults {
@@ -54,8 +57,7 @@ extension RemoteSessions {
     }
 
     func promptForget(_ host: Host, in window: NSWindow?) {
-        guard let window, !creating.contains(host), !pending.contains(host),
-              forgetting.insert(host).inserted else { return }
+        guard let window, !isBusy(host), forgetting.insert(host).inserted else { return }
         Task { @MainActor in
             defer { forgetting.remove(host) }
             let generation = epoch(host)

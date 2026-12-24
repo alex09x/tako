@@ -71,6 +71,24 @@ An update of Tako replaces the server on this Mac at its next launch if no
 client has any of its sessions. Otherwise that happens at a later launch. The
 sessions keep running either way.
 
+A host keeps the tools that Tako has installed there until you update them. If
+they are older than the ones this Tako brings, Tako offers the update when you
+connect, and the menu of the server has **Update Tako Server…**. From the
+command line, `tako server probe HOST` says what is there and
+`tako server update HOST` replaces it:
+
+- The new files are uploaded, checked and tried before anything changes. If a
+  step fails, the old ones stay.
+- The server there is restarted. Sessions keep running, and open terminals
+  reconnect by themselves. A server that runs as a
+  [login service](#optional-login-services) stays one. If your connection
+  breaks before that, update once more.
+- Tools that are newer than the ones this Tako brings are left alone, and so is
+  a link in `~/.local/bin`.
+
+On a Mac with Tako.app the server belongs to the app. Update the app there to
+get a newer one.
+
 ## Remote panes on relaunch
 
 The desktop journal keeps the host, port, session name, PID and creation time
@@ -178,8 +196,9 @@ to in a shell. With `--no-detach-key` the program gets that key, too.
 The command runs as the remote SSH
 account, with its own tools and sign-in state. Install checks the target OS
 and architecture, verifies the pinned runtime and upload digests and refuses
-existing files in ~/.local/bin. A manual install accepts two additional
-paths to the matching unmodified server and session binaries from the release.
+existing files in ~/.local/bin. A manual install or update accepts two
+additional paths to the matching unmodified server and session binaries from
+the release.
 
 On either host use `tako session create NAME`, `tako session list`,
 `tako session attach NAME`, `tako session view NAME`,

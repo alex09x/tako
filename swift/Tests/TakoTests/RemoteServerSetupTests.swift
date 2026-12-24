@@ -61,7 +61,7 @@ struct RemoteServerSetupTests {
           probe)
             if test "$5" = bad; then echo 'SSH unavailable' >&2; exit 1; fi
             present=false; test "$5" = ready && present=true
-            echo "{\"result\":{\"target\":\"linux-arm64\",\"version\":\"0.2.0\",\"installed\":$present}}" ;;
+            echo "{\"result\":{\"target\":\"linux-arm64\",\"availableVersion\":\"0.2.0\",\"installed\":$present,\"outdated\":false}}" ;;
           install) echo '{"result":{"target":"linux-arm64"}}' ;;
           status)
             runtime=true; test "$5" = broken && runtime=false
