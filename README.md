@@ -8,7 +8,7 @@ A native macOS terminal with a permanent session sidebar and a canvas for tiled 
 [![Metal](https://img.shields.io/badge/Renderer-Metal-purple.svg)](https://developer.apple.com/metal/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**[Download Tako 0.3.2 for macOS](https://github.com/alex09x/tako/releases/download/v0.3.2/Tako-0.3.2.dmg)** · [Release notes](https://github.com/alex09x/tako/releases/tag/v0.3.2) · [Remote sessions](docs/remote-sessions.md) · [Plugin guide](docs/panel-plugins.md)
+**[Download Tako 0.4.0 for macOS](https://github.com/alex09x/tako/releases/download/v0.4.0/Tako-0.4.0.dmg)** · [Release notes](https://github.com/alex09x/tako/releases/tag/v0.4.0) · [Remote sessions](docs/remote-sessions.md) · [Plugin guide](docs/panel-plugins.md)
 
 ![Tako on macOS with two workspaces, a Git diff, floating tests, and inline pixel art](docs/media/tako-desktop-workspaces.webp)
 
