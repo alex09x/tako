@@ -41,7 +41,9 @@ echo "$*" >> log
 case "$*" in
 --version) {version} ;;
 "server --help") {help} ;;
-"--json server status") cat status; grep -q pid status ;;
+"--json server status")
+  now=$(cat status); echo "$now"
+  case "$now" in *pid*) ;; *) exit 1 ;; esac ;;
 "server stop --pid "*)
   if grep -q "\"pid\":$4[,}}]" status; then
     tells '{{}}'; (sleep 0.2; kill "$4") >/dev/null 2>&1 &

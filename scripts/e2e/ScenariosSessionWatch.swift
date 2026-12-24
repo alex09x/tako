@@ -57,15 +57,16 @@ func runSessionWatchScenario(_ d: Driver) throws {
     let config = "session-persistence = true\nwindow-save-state = always\nremote-control = on\n"
     let ctl = "'\(d.appURL.path)/Contents/MacOS/takoctl' --bundle-id \(d.bundleID)"
     let takeOver = "SessionWatchTakeOver"
-    func expect(_ what: String, timeout: TimeInterval = 15, _ condition: () -> Bool) throws {
+    func expect(_ what: @autoclosure () -> String, timeout: TimeInterval = 15, _ condition: () -> Bool) throws {
         guard d.wait(for: condition, timeout: timeout) else {
-            throw Failure("\(what). Texts: \(d.staticTexts().suffix(12)), screen: [\(d.screenText().suffix(400))]")
+            throw Failure("\(what()). Texts: \(d.staticTexts().suffix(12)), screen: [\(d.screenText().suffix(400))]")
         }
     }
 
-    /// The process of the shell that takes what is typed.
+    /// The process of the shell that takes what is typed. The file gets its
+    /// name when it is written: the shell makes it empty, and `sh` may be slow.
     func typedToShell(_ file: String) throws -> String {
-        try d.run("sh -c 'echo $PPID' > \(d.path(file))")
+        try d.run("sh -c 'echo $PPID' > \(d.path(file)).part; mv \(d.path(file)).part \(d.path(file))")
         return try d.file(file).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -76,11 +77,12 @@ func runSessionWatchScenario(_ d: Driver) throws {
     let session = try d.file("session")
     guard session.hasPrefix("pane-") else { throw Failure("the shell is in no session of the server: [\(session)]") }
     // The shell is a child of the server. The one of Tako is the client.
+    var tree = ""
     func namesTheShell() -> Bool {
-        let tree = (try? d.exec("\(ctl) tree --json"))?.filter { !$0.isWhitespace } ?? ""
+        do { tree = try d.exec("\(ctl) tree --json").filter { !$0.isWhitespace } } catch { tree = "\(error)" }
         return tree.contains("\"pid\":\(shell),") || tree.contains("\"pid\":\(shell)}")
     }
-    try expect("takoctl tree does not name the shell") { namesTheShell() }
+    try expect("takoctl tree does not name the shell \(shell): \(tree)") { namesTheShell() }
 
     // In `takoctl session attach` this key leaves. A pane has its own ways.
     let script = "trap 'echo QUIT > \"$2\"; exit 0' QUIT; echo ready > \"$1\"; /bin/sleep 30"
@@ -130,7 +132,7 @@ func runSessionWatchScenario(_ d: Driver) throws {
     _ = try d.exec("\(ctl) pane takeover --target \(pane)")
     try expect("the second client still has the session") { !second.isRunning }
     guard try typedToShell("shell3") == shell else { throw Failure("another shell after the takeover by a script") }
-    try expect("takoctl tree does not name the shell any more") { namesTheShell() }
+    try expect("takoctl tree does not name the shell \(shell) any more: \(tree)") { namesTheShell() }
     // Nothing is left running in the server.
     try d.run("exit")
 }
