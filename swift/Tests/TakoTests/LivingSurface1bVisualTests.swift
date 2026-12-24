@@ -22,7 +22,7 @@ import UniformTypeIdentifiers
 @MainActor
 struct LivingSurface1bVisualTests {
     func makeDefaults() -> UserDefaults {
-        let name = "TakoLiving1bTests.\(UUID().uuidString)"
+        let name = TestSettings.name("TakoLiving1bTests")
         let defaults = UserDefaults(suiteName: name)!
         defaults.removePersistentDomain(forName: name)
         return defaults

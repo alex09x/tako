@@ -13,7 +13,7 @@ import TakoRemote
 @MainActor
 struct RemotePresentationTests {
     @Test func connectedSessionIsListedOnlyUnderItsServer() throws {
-        let suite = UUID().uuidString
+        let suite = TestSettings.name("RemotePresentationTests")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let remote = RemoteSessions(defaults: defaults, tool: { nil })

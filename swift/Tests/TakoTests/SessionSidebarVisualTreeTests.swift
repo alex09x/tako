@@ -21,7 +21,7 @@ import Testing
 struct SessionSidebarVisualTreeTests {
 
     private func makeDefaults() -> UserDefaults {
-        let suiteName = "test.tako.sidebar.visual.tree.\(UUID().uuidString)"
+        let suiteName = TestSettings.name("test.tako.sidebar.visual.tree")
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         return defaults

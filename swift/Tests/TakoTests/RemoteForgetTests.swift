@@ -14,7 +14,7 @@ import TakoRemote
 @Suite(.serialized)
 struct RemoteForgetTests {
     @Test func forgetDropsOnlyItsOwnParkedPaneAndDoesNotDial() throws {
-        let suite = UUID().uuidString
+        let suite = TestSettings.name("RemoteForgetTests")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = RemoteSessions(defaults: defaults, tool: { Issue.record("unexpected SSH"); return nil })

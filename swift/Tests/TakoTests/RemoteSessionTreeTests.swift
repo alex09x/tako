@@ -41,7 +41,7 @@ struct RemoteSessionTreeTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let ws = WorkspaceStore(storeURL: root.appendingPathComponent("workspaces.json"), isTesting: true)
-        let suite = UUID().uuidString
+        let suite = TestSettings.name("RemoteSessionTreeTests")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let sidebar = SessionSidebarStore(defaults: defaults)
@@ -162,7 +162,7 @@ struct RemoteSessionTreeTests {
     }
 
     @Test func manualDisconnectSurvivesRelaunchAndDoesNotAffectAnotherServer() throws {
-        let suite = UUID().uuidString
+        let suite = TestSettings.name("RemoteSessionTreeTests")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let remote = RemoteSessions(defaults: defaults, tool: { nil })

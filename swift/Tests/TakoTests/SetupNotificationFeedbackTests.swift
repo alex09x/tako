@@ -70,7 +70,7 @@ struct SetupNotificationFeedbackTests {
     private func fixture(_ status: SetupNotificationStatus, error: String? = nil,
                          result: SetupNotificationTestResult = .delivered,
                          body: (SetupModel, Calls) async throws -> Void) async throws {
-        let name = "SetupNotificationFeedbackTests.\(UUID().uuidString)"
+        let name = TestSettings.name("SetupNotificationFeedbackTests")
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let calls = Calls()

@@ -368,7 +368,7 @@ struct MotionTabStripTests {
     }
 
     @Test func tooltipsShowAfter800ms() throws {
-        let suite = "test.tako.tooltip.\(UUID().uuidString)"
+        let suite = TestSettings.name("test.tako.tooltip")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         Tako.registerTooltipDelay(in: defaults)

@@ -142,7 +142,7 @@ struct UndoManagerExtensionTests {
 @MainActor
 struct UserDefaultsExtensionTests {
     @Test func takoSuiteReadsEnvironmentVariableInDebug() {
-        let suiteName = "com.tako-core.coverage-test-\(UUID().uuidString)"
+        let suiteName = TestSettings.name("com.tako-core.coverage-test")
         setenv("TAKO_USER_DEFAULTS_SUITE", suiteName, 1)
         defer {
             unsetenv("TAKO_USER_DEFAULTS_SUITE")

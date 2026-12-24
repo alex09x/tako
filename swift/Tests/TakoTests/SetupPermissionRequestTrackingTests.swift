@@ -12,7 +12,7 @@ import Testing
 @Suite @MainActor
 struct SetupPermissionRequestTrackingTests {
     @Test func missingInterfaceKeepsTheNetworkRequestAvailableForRetry() async throws {
-        let domain = "SetupPermissionRequestTracking-\(UUID().uuidString)"
+        let domain = TestSettings.name("SetupPermissionRequestTracking")
         let defaults = try #require(UserDefaults(suiteName: domain))
         defer { defaults.removePersistentDomain(forName: domain) }
         let config = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).config")

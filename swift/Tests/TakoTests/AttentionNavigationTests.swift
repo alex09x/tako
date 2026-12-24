@@ -301,7 +301,7 @@ struct AttentionNavigationTests {
         )
         let encoded = try JSONEncoder().encode([unreadRecord])
 
-        let suiteName = "test.attention.restored.\(UUID().uuidString)"
+        let suiteName = TestSettings.name("test.attention.restored")
         let mockDefaults = UserDefaults(suiteName: suiteName)!
         mockDefaults.set(encoded, forKey: NotificationStore.userDefaultsKey)
 

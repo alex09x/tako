@@ -53,7 +53,7 @@ struct SetupCoordinatorTests {
 
     private func fixture(_ body: (SetupCoordinator, SetupModel, NSWindow, NSTextView) throws -> Void) throws {
         _ = NSApplication.shared
-        let name = "SetupCoordinatorTests.\(UUID().uuidString)"
+        let name = TestSettings.name("SetupCoordinatorTests")
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let services = SetupServices(checkCLI: { .init(installed: false, detail: "Optional") },

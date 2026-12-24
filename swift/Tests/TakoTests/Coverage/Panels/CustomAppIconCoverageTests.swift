@@ -133,7 +133,7 @@ private final class Announcements: @unchecked Sendable {
 @MainActor
 struct AppIconUpdaterCoverageTests {
     @Test func updatePersistsTheIconAndAnnouncesTheChange() async throws {
-        let suiteName = "tako-test-\(UUID().uuidString)"
+        let suiteName = TestSettings.name("tako-test")
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let bundle = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName)

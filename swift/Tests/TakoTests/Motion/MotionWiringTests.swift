@@ -79,7 +79,7 @@ struct MotionWiringTests {
     @Test func theNeedsYouRingPulsesOnlyWhileSomethingWaits() throws {
         try withMotionOn {
             _ = NSApplication.shared
-            let suite = "test.tako.motion.header.\(UUID().uuidString)"
+            let suite = TestSettings.name("test.tako.motion.header")
             let defaults = UserDefaults(suiteName: suite)!
             defer { defaults.removePersistentDomain(forName: suite) }
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tako-motion-ws-\(UUID().uuidString)")

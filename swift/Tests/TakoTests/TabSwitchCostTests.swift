@@ -30,7 +30,7 @@ struct TabSwitchCostTests {
 
     @Test func aClosingWindowThatIsNoTabStaysNoTab() {
         _ = NSApplication.shared
-        let sidebar = SessionSidebarStore(defaults: UserDefaults(suiteName: "TabSwitchCost-\(UUID().uuidString)")!)
+        let sidebar = SessionSidebarStore(defaults: UserDefaults(suiteName: TestSettings.name("TabSwitchCost"))!)
         let tooltip = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 20), styleMask: [.borderless],
                                backing: .buffered, defer: true)
         let listed = WorkspaceStore.shared.workspaces.map(\.tabIdentifiers)

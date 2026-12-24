@@ -158,7 +158,7 @@ struct ExpiringUndoManagerTests {
 @MainActor
 struct LastWindowPositionTests {
     private func withIsolatedDefaults<T>(_ body: () throws -> T) rethrows -> T {
-        let suiteName = "com.tako-core.coverage-lastwindow-\(UUID().uuidString)"
+        let suiteName = TestSettings.name("com.tako-core.coverage-lastwindow")
         setenv("TAKO_USER_DEFAULTS_SUITE", suiteName, 1)
         defer {
             unsetenv("TAKO_USER_DEFAULTS_SUITE")

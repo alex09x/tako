@@ -42,7 +42,7 @@ struct RemoteSplitTests {
         remote.bindings.removeValue(forKey: remote.key(second, rows[1]))
         remote.bind(b, to: rows[1], on: host)
         #expect(remote.remoteTabIDs == [win.stableTabIdentifier])
-        let suite = UUID().uuidString
+        let suite = TestSettings.name("RemoteSplitTests")
         let defaults = try #require(UserDefaults(suiteName: suite))
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

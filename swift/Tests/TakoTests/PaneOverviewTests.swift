@@ -195,7 +195,7 @@ struct PaneOverviewTests {
     @Test func aNotificationArrivingWhileOpenMakesAQuietCardWaitAndReadingItQuietsIt() {
         // Its own notification store on a throwaway defaults suite: the
         // user's notification history is never read or written.
-        let suite = "tako.tests.overview-unread.\(UUID().uuidString)"
+        let suite = TestSettings.name("tako.tests.overview-unread")
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let notifications = NotificationStore(defaults: defaults, drivesApp: false)

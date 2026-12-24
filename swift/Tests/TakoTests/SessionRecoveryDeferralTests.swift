@@ -22,7 +22,7 @@ struct SessionRecoveryDeferralTests {
     }
 
     private func sandbox() throws -> (SessionRecoveryDeferral, () -> Void) {
-        let suite = "tako-deferral-\(UUID().uuidString)"
+        let suite = TestSettings.name("tako-deferral")
         let defaults = try #require(UserDefaults(suiteName: suite))
         return (SessionRecoveryDeferral(defaults: defaults), { defaults.removePersistentDomain(forName: suite) })
     }

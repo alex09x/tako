@@ -104,7 +104,7 @@ struct PaneTitleTests {
         let label = try #require(header(content)).accessibilityLabel() ?? ""
         #expect(label.hasPrefix("логи сборки"), "the header's AX label is \(label)")
 
-        let sidebar = SessionSidebarStore(defaults: UserDefaults(suiteName: "test.panetitle.\(UUID())")!)
+        let sidebar = SessionSidebarStore(defaults: UserDefaults(suiteName: TestSettings.name("test.panetitle"))!)
         let rows = sidebar.workspaceGroups(for: window, workspaceStore: .shared).flatMap(\.items)
         #expect(rows.first { $0.isChild && $0.surfaceId == p2.id }?.title == "логи сборки", "sidebar rows: \(rows.map(\.title))")
         #expect(rows.first { $0.isChild && $0.surfaceId == p1.id }?.title != "логи сборки")

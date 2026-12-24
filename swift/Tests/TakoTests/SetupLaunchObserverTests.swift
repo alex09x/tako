@@ -56,7 +56,7 @@ struct SetupLaunchObserverTests {
     }
 
     private func fixture(_ body: (SetupLaunchObserver, SetupProgressStore, NotificationCenter) throws -> Void) throws {
-        let name = "SetupLaunchObserverTests.\(UUID().uuidString)"
+        let name = TestSettings.name("SetupLaunchObserverTests")
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let center = NotificationCenter()

@@ -51,7 +51,7 @@ struct SetupAppearanceTests {
             try "# tako-preset-version: 1\nbackground = \(color)\nfont-family = Menlo\nfont-size = \(size)\n"
                 .write(to: themes.appendingPathComponent(name), atomically: true, encoding: .utf8)
         }
-        let suite = "SetupAppearanceTests.\(UUID().uuidString)"
+        let suite = TestSettings.name("SetupAppearanceTests")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let config = root.appendingPathComponent("config")
@@ -87,7 +87,7 @@ struct SetupAppearanceTests {
             try "# tako-preset-version: 1\nbackground = #102030\nbold-is-bright = \(bright)\n"
                 .write(to: themes.appendingPathComponent(name), atomically: true, encoding: .utf8)
         }
-        let suite = "SetupAppearanceTests.\(UUID().uuidString)"
+        let suite = TestSettings.name("SetupAppearanceTests")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let config = root.appendingPathComponent("config")

@@ -38,7 +38,7 @@ struct IndeterminateProgressTests {
     }
 
     private func sidebarStore() -> SessionSidebarStore {
-        SessionSidebarStore(defaults: UserDefaults(suiteName: "Indeterminate-\(UUID().uuidString)")!)
+        SessionSidebarStore(defaults: UserDefaults(suiteName: TestSettings.name("Indeterminate"))!)
     }
 
     @Test func aSidebarRowShowsWorkNotAPercentage() throws {

@@ -34,7 +34,7 @@ final class WorkspaceSwitchVisualScene {
     let main: Workspace, legal: Workspace, frontend: Workspace
 
     init() {
-        let suite = "test.tako.ws.visual.\(UUID().uuidString)"
+        let suite = TestSettings.name("test.tako.ws.visual")
         defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         store = SessionSidebarStore(defaults: defaults)

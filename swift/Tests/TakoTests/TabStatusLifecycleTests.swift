@@ -249,7 +249,7 @@ struct TabStatusLifecycleTests {
         let bar = Tako.TabBarView(frame: NSRect(x: 0, y: 0, width: 520, height: 38))
         winA.contentView?.addSubview(bar)
 
-        let suiteName = "test.tako.hook.sidebar.\(UUID().uuidString)"
+        let suiteName = TestSettings.name("test.tako.hook.sidebar")
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let sidebarStore = SessionSidebarStore(defaults: defaults)

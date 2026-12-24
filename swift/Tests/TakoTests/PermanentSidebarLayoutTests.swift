@@ -25,7 +25,7 @@ private final class FullscreenStubTerminalWindow: TerminalWindow {
 @MainActor
 struct PermanentSidebarLayoutTests {
     private func makeDefaults() -> UserDefaults {
-        let suite = "test.tako.permanent-sidebar.\(UUID().uuidString)"
+        let suite = TestSettings.name("test.tako.permanent-sidebar")
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         return defaults

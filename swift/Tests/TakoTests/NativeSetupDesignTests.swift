@@ -158,11 +158,10 @@ struct NativeSetupDesignTests {
         #expect(light.background == Color(nsColor: DesktopPalette.light.panel))
         #expect(dark.isDark && !light.isDark)
         let presentation = DesktopPresentation(observe: false, systemIsDark: false)
-        let model = SetupModel(store: SetupProgressStore(defaults: UserDefaults(suiteName: "NativeSetupPalette")!),
+        let model = SetupModel(store: SetupProgressStore(defaults: UserDefaults(suiteName: TestSettings.name("NativeSetupPalette"))!),
                                services: Self.services(Calls()), configPath: "/nonexistent/tako-setup-design")
         let view = SetupWizardView(model: model, presentation: presentation)
         #expect(view.presentation.palette.panel == DesktopPalette.light.panel)
-        UserDefaults().removePersistentDomain(forName: "NativeSetupPalette")
     }
 
     static func services(_ calls: Calls) -> SetupServices {
@@ -179,7 +178,7 @@ struct NativeSetupDesignTests {
     }
 
     private func fixture(_ body: (SetupModel, Calls, UserDefaults) throws -> Void) throws {
-        let name = "NativeSetupDesignTests.\(UUID().uuidString)"
+        let name = TestSettings.name("NativeSetupDesignTests")
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let calls = Calls()
@@ -189,7 +188,7 @@ struct NativeSetupDesignTests {
     }
 
     private func asyncFixture(_ body: (SetupModel, Calls) async throws -> Void) async throws {
-        let name = "NativeSetupDesignTests.\(UUID().uuidString)"
+        let name = TestSettings.name("NativeSetupDesignTests")
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let calls = Calls()

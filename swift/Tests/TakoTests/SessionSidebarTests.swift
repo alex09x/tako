@@ -17,7 +17,7 @@ import Foundation
 struct SessionSidebarTests {
 
     func createTestDefaults() -> UserDefaults {
-        let suiteName = "test.tako.sidebar.\(UUID().uuidString)"
+        let suiteName = TestSettings.name("test.tako.sidebar")
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         return defaults

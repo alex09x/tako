@@ -245,7 +245,7 @@ struct LiveSpec5aTests {
     }
 
     @Test func aLiveTabInTheBackgroundDoesNotNeedYou() {
-        let store = SessionSidebarStore(defaults: UserDefaults(suiteName: "LiveSpec5a-\(UUID().uuidString)")!)
+        let store = SessionSidebarStore(defaults: UserDefaults(suiteName: TestSettings.name("LiveSpec5a"))!)
         let shell = Tako.SurfaceView(frame: .zero)
         shell.title = "front"
         let lines = Lines()

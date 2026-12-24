@@ -27,7 +27,7 @@ struct AppDelegateLifecycleTests {
     /// `UserDefaults.takoSuite` is non-nil, which requires
     /// `TAKO_USER_DEFAULTS_SUITE` to be set first.
     @Test func willFinishLaunchingClearsThePersistedSuiteWhenAskedTo() {
-        let suiteName = "com.tako-core.coverage-clear-defaults-\(UUID().uuidString)"
+        let suiteName = TestSettings.name("com.tako-core.coverage-clear-defaults")
         setenv("TAKO_USER_DEFAULTS_SUITE", suiteName, 1)
         setenv("TAKO_CLEAR_USER_DEFAULTS", "1", 1)
         defer {

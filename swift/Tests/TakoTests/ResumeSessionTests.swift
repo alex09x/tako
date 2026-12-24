@@ -58,7 +58,7 @@ import Testing
     }
 
     @Test func testTrustStorePrefixApproval() {
-        let userDefaultsSuite = "test.tako.resume.trust.\(UUID().uuidString)"
+        let userDefaultsSuite = TestSettings.name("test.tako.resume.trust")
         let defaults = UserDefaults(suiteName: userDefaultsSuite)!
         defer { defaults.removePersistentDomain(forName: userDefaultsSuite) }
 
@@ -128,7 +128,7 @@ import Testing
     }
 
     @Test func testImportedSessionUntrusted() {
-        let userDefaultsSuite = "test.tako.resume.imported.\(UUID().uuidString)"
+        let userDefaultsSuite = TestSettings.name("test.tako.resume.imported")
         let defaults = UserDefaults(suiteName: userDefaultsSuite)!
         defer { defaults.removePersistentDomain(forName: userDefaultsSuite) }
 
@@ -184,7 +184,7 @@ import Testing
         #expect(serialized == "echo ';' touch /tmp/resume-pwned")
 
         // 5. TrustStore prefix matching requires word prefix or exact match, not binary alone
-        let userDefaultsSuite = "test.tako.resume.security.\(UUID().uuidString)"
+        let userDefaultsSuite = TestSettings.name("test.tako.resume.security")
         let defaults = UserDefaults(suiteName: userDefaultsSuite)!
         defer { defaults.removePersistentDomain(forName: userDefaultsSuite) }
 

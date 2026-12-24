@@ -17,7 +17,7 @@ import Testing
 @MainActor
 struct NotificationCenterTests {
     private func makeTestDefaults() -> UserDefaults {
-        let suiteName = "tako.test.notifications.\(UUID().uuidString)"
+        let suiteName = TestSettings.name("tako.test.notifications")
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         return defaults

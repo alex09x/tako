@@ -27,7 +27,7 @@ struct SidebarRowActionsTests {
         let (controller, window) = TerminalTestSupport.loaded()
         defer { window.close(); TerminalTestSupport.tearDown(controller, window) }
         let surface = try #require(controller.focusedSurface)
-        let store = SessionSidebarStore(defaults: UserDefaults(suiteName: "test.rowactions.\(UUID())")!)
+        let store = SessionSidebarStore(defaults: UserDefaults(suiteName: TestSettings.name("test.rowactions"))!)
         let row = item(for: window, surface: surface)
 
         surface.crab.unread = true
@@ -41,7 +41,7 @@ struct SidebarRowActionsTests {
         let (controller, window) = TerminalTestSupport.loaded()
         defer { window.close(); TerminalTestSupport.tearDown(controller, window) }
         let surface = try #require(controller.focusedSurface)
-        let store = SessionSidebarStore(defaults: UserDefaults(suiteName: "test.rowactions.\(UUID())")!)
+        let store = SessionSidebarStore(defaults: UserDefaults(suiteName: TestSettings.name("test.rowactions"))!)
         let row = item(for: window, surface: surface)
 
         // A test pane has no session daemon behind it and may already wait to retry.
@@ -59,7 +59,7 @@ struct SidebarRowActionsTests {
         defer { window.close(); TerminalTestSupport.tearDown(controller, window) }
         let surface = try #require(controller.focusedSurface)
         controller.showWindow(nil)
-        let store = SessionSidebarStore(defaults: UserDefaults(suiteName: "test.rowactions.\(UUID())")!)
+        let store = SessionSidebarStore(defaults: UserDefaults(suiteName: TestSettings.name("test.rowactions"))!)
         let before = store.surfaces(in: window).count
 
         store.newTerminal(inSession: item(for: window, surface: surface), around: window)

@@ -29,7 +29,7 @@ struct AgentHooksToolLaunchPolicyTests {
 
     @Test
     func launchOfferSuppressionRespectsFlagsEnvAndTestHarness() {
-        let suiteName = "test-launch-suite-\(UUID().uuidString)"
+        let suiteName = TestSettings.name("test-launch-suite")
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
@@ -141,7 +141,7 @@ struct AgentHooksToolLaunchPolicyTests {
         let sandbox = createSandbox()
         defer { cleanupSandbox(sandbox) }
 
-        let suiteName = "test-launch-preference-\(UUID().uuidString)"
+        let suiteName = TestSettings.name("test-launch-preference")
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 

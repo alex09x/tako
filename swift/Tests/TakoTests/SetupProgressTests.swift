@@ -184,7 +184,7 @@ struct SetupProgressTests {
     }
 
     private func withStore(_ body: (SetupProgressStore) async throws -> Void) async throws {
-        let name = "TakoSetupTests.\(UUID().uuidString)"
+        let name = TestSettings.name("TakoSetupTests")
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         try await body(SetupProgressStore(defaults: defaults))

@@ -21,7 +21,7 @@ struct RemoteServerSetupTests {
         for bad in ["", "a@", "@b", "-V", "a@-bad", "x:0", "x:65536", "x:", "x:y", "x y", "a@b@c", "a\nb"] {
             #expect(Host.parse(bad) == nil)
         }
-        let name = "RemoteServers-" + UUID().uuidString
+        let name = TestSettings.name("RemoteServers")
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let store = RemoteSessions(defaults: defaults)

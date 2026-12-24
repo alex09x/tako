@@ -52,7 +52,7 @@ struct NoTimerTests {
     @Test func aWorkingSidebarRowDrawsNoTimer() throws {
         let (window, surface, _) = workingPane()
         defer { Tako.CustomTabGroup.leave(window) }
-        let store = SessionSidebarStore(defaults: UserDefaults(suiteName: "NoTimer-\(UUID().uuidString)")!)
+        let store = SessionSidebarStore(defaults: UserDefaults(suiteName: TestSettings.name("NoTimer"))!)
 
         func shot() throws -> (SessionSidebarItem, NSBitmapImageRep) {
             let item = try #require(store.items(for: window).first)

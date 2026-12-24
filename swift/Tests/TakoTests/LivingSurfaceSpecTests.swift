@@ -270,7 +270,7 @@ struct SessionSidebarWidthTests {
     }
 
     @Test func theTerminalIsSizedFromTheWidthTheUserLeft() throws {
-        let suite = "tako.sidebar-width.\(UUID().uuidString)"
+        let suite = TestSettings.name("tako.sidebar-width")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         #expect(SessionSidebarWidth.current(in: defaults) == 248)
