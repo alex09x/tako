@@ -79,9 +79,10 @@ struct ControlPaneMoveAppearanceTests {
         try styles.setValue("17", for: "font-size", scope: .session(sourceTab))
         try styles.setValue("#0a0a0a", for: "foreground", scope: .workspace(main.id))
         let inheriting = source.panes[1], owned = source.panes[0]
+        try styles.setValue("18", for: "font-size", scope: .pane(inheriting.id))
         try styles.setValue("Anything", for: "theme", scope: .pane(owned.id))
         let anchor = try #require(destination.panes.first), far = try #require(other.panes.first)
-        let full = ["background": "#010101", "font-size": "17", "foreground": "#0a0a0a"]
+        let full = ["background": "#010101", "font-size": "18", "foreground": "#0a0a0a"]
 
         // Same workspace, other session: the old parents' whole layer travels.
         try destination.controller.movePaneHere(inheriting, beside: anchor, direction: .right, select: false,

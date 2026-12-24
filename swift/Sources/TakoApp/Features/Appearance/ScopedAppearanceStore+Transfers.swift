@@ -23,7 +23,7 @@ extension ScopedAppearanceStore {
         for id in Set(paneIDs) {
             let local = document.overrides(for: .pane(id)) ?? [:]
             guard local["theme"] == nil else { continue }
-            let portable = inherited.merging(local) { _, own in own }
+            let portable = Self.overlay(inherited, local)
             guard portable != local else { continue }
             for (key, value) in portable { draft.setOverride(value, for: key, scope: .pane(id)) }
             changed.insert(id)

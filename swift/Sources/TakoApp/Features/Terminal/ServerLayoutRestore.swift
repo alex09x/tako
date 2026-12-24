@@ -15,9 +15,16 @@ extension SharedLayout {
     struct Import {
         let journal: LayoutJournal.Journal
         let titles: [UUID: String]
+        /// Of the tabs and panes whose style the document mentions.
+        let styles: [AppearanceScope: SharedAppearance.Style]
 
-        @MainActor func applyTitles(to store: PaneTitleStore) throws {
-            if let failure = store.setTitles(titles) { throw failure }
+        /// The panes get their look and their names here, or nothing at all.
+        @MainActor func apply(to names: PaneTitleStore, _ appearance: SharedAppearance) throws {
+            let before = try appearance.adopt(styles)
+            if let failure = names.setTitles(titles) {
+                if let before { try? appearance.goBack(to: before) }
+                throw failure
+            }
         }
 
         func containsAllPanes(_ restored: Set<UUID>) -> Bool {
@@ -27,6 +34,14 @@ extension SharedLayout {
 
     @MainActor static func journal(from document: Object, host: RemoteSessions.Host) throws -> Import {
         var titles = [UUID: String]()
+        var styles = [AppearanceScope: SharedAppearance.Style]()
+        // The workspaces stay with the server, and their style comes with the
+        // tabs.
+        var parents = [String: Object]()
+        for group in document["workspaces"] as? [Object] ?? [] {
+            guard let look = group["appearance"] as? Object else { continue }
+            for tab in group["tabs"] as? [String] ?? [] { parents[tab] = look }
+        }
         let invalid = SharedLayoutSync.Failure.invalid
         guard document["version"] as? Int == 1, let windows = document["windows"] as? [Object],
               !windows.isEmpty else { throw invalid }
@@ -41,6 +56,7 @@ extension SharedLayout {
                 guard let remote = try? JSONDecoder().decode(RemotePaneIdentity.self, from: bytes),
                       remote.valid, titles[uuid] == nil else { throw invalid }
                 titles[uuid] = leaf["title"] as? String ?? ""
+                if let look = leaf["appearance"] as? Object { styles[.pane(uuid)] = .init(own: look) }
                 return ["view": ["id": id, "remoteSession": identity] as Object]
             }
             guard let split = node["split"] as? Object, let axis = split["direction"] as? String,
@@ -72,13 +88,15 @@ extension SharedLayout {
                 item["focusedSurface"] = tab["focus"] as? String
                 item["tabColor"] = tab["color"]
                 item["effectiveFullscreenMode"] = tab["fullscreen"]
+                let look = tab["appearance"] as? Object, parent = parents[id]
+                if look != nil || parent != nil { styles[.session(id)] = .init(own: look ?? [:], parent: parent ?? [:]) }
                 return item
             }
             return ["tabs": items, "frame": frame, "selectedTab": selected, "key": win["key"] as? Bool ?? false]
         }
         let data = try JSONSerialization.data(withJSONObject: ["version": 1, "generation": 0, "windows": converted])
         guard let journal = LayoutJournal.check(data, expected: 0).1 else { throw invalid }
-        return Import(journal: journal, titles: titles)
+        return Import(journal: journal, titles: titles, styles: styles)
     }
 }
 
@@ -90,8 +108,9 @@ extension SharedLayoutSync {
                 try await load(host, in: window)
             } catch {
                 let message = (error as? Failure) == .openTabs
-                    ? "Detach the open panes for this host before restoring its layout."
-                    : "No compatible saved layout is available on this server."
+                    ? "Close the tabs of this host before restoring its layout."
+                    : (error as? AppearanceStoreError)?.description
+                        ?? "No compatible saved layout is available on this server."
                 await TerminalDialogView.alert(in: window, title: "Server Layout", message: message, theme: nil)
             }
         }
@@ -147,7 +166,7 @@ extension SharedLayoutSync {
         let restored = created.flatMap { Array($0.surfaceTree) }
         do {
             guard layout.containsAllPanes(Set(restored.map(\.id))) else { throw Failure.invalid }
-            try layout.applyTitles(to: .shared)
+            try layout.apply(to: .shared, SharedAppearance())
         } catch {
             let failed = Set(restored.map(\.id))
             store.bindings = store.bindings.filter { $0.value.pane.map { !failed.contains($0.id) } ?? false }
@@ -163,6 +182,6 @@ extension SharedLayoutSync {
         }
         if document["collapsed"] as? Bool == true { RemoteSessions.shared.collapsed.insert(host) }
         else { RemoteSessions.shared.collapsed.remove(host) }
-        accepted(host, revision: revision.uint64Value)
+        accepted(host, revision: revision.uint64Value, layout: document)
     }
 }

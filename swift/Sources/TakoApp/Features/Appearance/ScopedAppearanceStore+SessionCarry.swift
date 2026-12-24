@@ -17,18 +17,47 @@ extension ScopedAppearanceStore {
         .reduce(into: []) { $0.insert($1.rawValue) }
 
     /// The appearance fields a preset file states, as `key = value` pairs.
-    /// Nil when no preset of that name is installed.
+    /// Nil when no preset of that name is installed. Its palette, a line for
+    /// each color, is one field as a scope record has it.
     static func presetFields(named name: String, searchPaths: [String]) -> [String: String]? {
         for directory in searchPaths {
             let path = (directory as NSString).appendingPathComponent(name)
             guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { continue }
-            var fields: [String: String] = [:]
+            var fields: [String: String] = [:], palette: [Int: String] = [:]
             for line in text.components(separatedBy: .newlines) {
-                if let item = KeybindConfigFile.parseConfigKeyValue(line) { fields[item.key] = item.value }
+                guard let item = KeybindConfigFile.parseConfigKeyValue(line) else { continue }
+                fields[item.key] = item.value
+                guard item.key == AppearanceKey.palette.rawValue, let split = item.value.firstIndex(of: "="),
+                      let number = Int(item.value[..<split].trimmingCharacters(in: .whitespaces)),
+                      let color = TerminalTheme.parseColor(String(item.value[item.value.index(after: split)...])) else { continue }
+                palette[number] = ThemePresetConfig.hex(for: color)
             }
+            if !palette.isEmpty { fields[AppearanceKey.palette.rawValue] = AppearanceValidator.palette(palette) }
             return fields
         }
         return nil
+    }
+
+    /// `own` on top of `parent`. Of two palettes every color is kept.
+    static func overlay(_ parent: [String: String], _ own: [String: String]) -> [String: String] {
+        var all = parent.merging(own) { _, own in own }
+        let key = AppearanceKey.palette.rawValue
+        if let below = parent[key].flatMap(AppearanceValidator.palette), let above = own[key].flatMap(AppearanceValidator.palette) {
+            all[key] = AppearanceValidator.palette(below.merging(above) { _, own in own })
+        }
+        return all
+    }
+
+    /// What is left of `fields` under a style that states `above`. A palette
+    /// loses only the colors that are stated there.
+    private static func rest(of fields: [String: String], under above: [String: String]) -> [String: String] {
+        var rest = fields.filter { above[$0.key] == nil }
+        let key = AppearanceKey.palette.rawValue
+        if let below = fields[key].flatMap(AppearanceValidator.palette), let own = above[key].flatMap(AppearanceValidator.palette) {
+            let left = below.filter { own[$0.key] == nil }
+            rest[key] = left.isEmpty ? nil : AppearanceValidator.palette(left)
+        }
+        return rest
     }
 
     /// Only values a scope record accepts may be carried.
@@ -49,33 +78,30 @@ extension ScopedAppearanceStore {
     /// every source value the session preset does not restate is carried.
     func portableSessionFields(inherited: [String: String], local: [String: String]) -> [String: String] {
         let paths = themeSearchPaths ?? TerminalTheme.themeSearchPaths
-        guard let preset = local["theme"] else { return inherited.merging(local) { _, own in own } }
+        guard let preset = local["theme"] else { return Self.overlay(inherited, local) }
         if TerminalTheme.presetContainsTypography(named: preset, searchPaths: paths) { return local }
         let legacy = Self.presetFields(named: preset, searchPaths: paths) ?? [:]
         // A legacy preset never changes fonts; it replaces the colors it states.
-        let restated = Set(legacy.keys).filter { !$0.hasPrefix("font") }
-        var carried = inherited.filter { $0.key != "theme" && !restated.contains($0.key) }
+        let restated = legacy.filter { !$0.key.hasPrefix("font") }
+        var carried = Self.rest(of: inherited.filter { $0.key != "theme" }, under: restated)
         guard let source = inherited["theme"],
               TerminalTheme.presetContainsTypography(named: source, searchPaths: paths) else {
-            return carried.merging(local) { _, own in own }
+            return Self.overlay(carried, local)
         }
-        let expressible = restated.allSatisfy { key in
-            Self.carriedColorKeys.contains(key) && legacy[key].map { Self.valid(key, $0) } == true
+        let expressible = restated.allSatisfy { key, value in
+            Self.carriedColorKeys.contains(key) && Self.valid(key, value)
         }
         if expressible {
             carried["theme"] = source
-            for key in restated { carried[key] = legacy[key] }
-            return carried.merging(local.filter { $0.key != "theme" }) { _, own in own }
+            carried.merge(restated) { _, color in color }
+            return Self.overlay(carried, local.filter { $0.key != "theme" })
         }
         // Keep the session's preset reference; carry the source preset's
-        // expressible values under it. Palette entries cannot be stated by a
-        // scope record, so only the colors and fonts below travel.
-        let sourceFields = Self.presetFields(named: source, searchPaths: paths) ?? [:]
-        for (key, value) in sourceFields where key != "theme" && carried[key] == nil && !restated.contains(key)
-            && Self.valid(key, value) {
-            carried[key] = value
-        }
-        return carried.merging(local) { _, own in own }
+        // expressible values under it.
+        let below = (Self.presetFields(named: source, searchPaths: paths) ?? [:])
+            .filter { $0.key != "theme" && Self.valid($0.key, $0.value) }
+        carried = Self.overlay(Self.rest(of: below, under: restated), carried)
+        return Self.overlay(carried, local)
     }
 
     /// Detaching a pane into a new window gives it a new session identity.
@@ -88,7 +114,7 @@ extension ScopedAppearanceStore {
         guard let session = document.overrides(for: .session(sessionID)), !session.isEmpty else { return false }
         let local = document.overrides(for: .pane(paneID)) ?? [:]
         guard local["theme"] == nil else { return false }
-        let portable = session.merging(local) { _, own in own }
+        let portable = Self.overlay(session, local)
         guard portable != local else { return false }
         var draft = document
         for (key, value) in portable { draft.setOverride(value, for: key, scope: .pane(paneID)) }
@@ -122,7 +148,7 @@ extension ScopedAppearanceStore {
         let old = parentFields(workspace: source.workspace, session: source.session)
         let new = parentFields(workspace: destination.workspace, session: destination.session)
         guard old != new else { return false }
-        let portable = old.merging(local) { _, own in own }
+        let portable = Self.overlay(old, local)
         guard portable != local else { return false }
         try verifyDiskIsCurrent()
         var draft = document

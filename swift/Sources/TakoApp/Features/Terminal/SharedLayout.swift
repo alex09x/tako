@@ -14,7 +14,8 @@ enum SharedLayout {
     typealias Object = [String: Any]
 
     static func project(_ journal: LayoutJournal.Journal, host: String,
-                        titles: [String: String] = [:], collapsed: Set<String> = []) -> [Object] {
+                        titles: [String: String] = [:], collapsed: Set<String> = [],
+                        look: (AppearanceScope) -> Object = { _ in [:] }) -> [Object] {
         var windows: [Object] = []
         for window in journal.windows {
             var tabs: [Object] = []
@@ -23,7 +24,9 @@ enum SharedLayout {
                 guard let tab = raw as? Object, let id = tab["tabIdentifier"] as? String,
                       let tree = tab["surfaceTree"] as? Object, let node = tree["root"] as? Object else { continue }
                 var ids = Set<String>()
-                guard let root = projectNode(node, host: host, ids: &ids, titles: titles) else { continue }
+                let way = (tree["zoomed"] as? Object)?["path"] as? [Object]
+                guard let (root, zoomed) = projectNode(node, zoomed: way?.compactMap { $0.keys.first }, host: host,
+                                                       ids: &ids, titles: titles, look: look) else { continue }
                 let canvas = tab["floatingCanvas"] as? Object
                 let tiled = (canvas?["tiled"] as? [String] ?? []).filter { ids.contains($0) }
                 var panes: [Object] = []
@@ -46,7 +49,9 @@ enum SharedLayout {
                 if let title = tab["titleOverride"] as? String { result["title"] = title }
                 result["color"] = tab["tabColor"]
                 result["fullscreen"] = tab["effectiveFullscreenMode"]
-                result["zoomed"] = tree["zoomed"]
+                // Nothing is hidden behind the only pane of a tab.
+                if let zoomed, !zoomed.isEmpty { result["zoomed"] = ["path": zoomed.map { [$0: Object()] }] }
+                result["appearance"] = look(.session(id))
                 if index == window.selectedTab { selected = tabs.count }
                 tabs.append(result)
             }
@@ -58,9 +63,16 @@ enum SharedLayout {
         return windows
     }
 
-    private static func projectNode(_ node: Object, host: String, ids: inout Set<String>,
-                                    titles: [String: String]) -> Object? {
+    /// The part of a tree that belongs to the host. `zoomed` is the way from
+    /// here to what fills the tab, and comes back as the way through the new
+    /// tree. It is nil if nothing of that is left.
+    private static func projectNode(_ node: Object, zoomed: [String]?, host: String, ids: inout Set<String>,
+                                    titles: [String: String], look: (AppearanceScope) -> Object)
+        -> (node: Object, zoomed: [String]?)? {
+        let whole: [String]? = zoomed?.isEmpty == true ? [] : nil
         if let view = node["view"] as? Object, let id = view["id"] as? String {
+            // The session belongs to another client, and so does its place.
+            if view["watching"] as? Bool == true { return nil }
             var leaf: Object = ["id": id]
             if let remote = view["remoteSession"] as? Object {
                 guard let address = remote["address"] as? String, let port = remote["port"] as? String,
@@ -73,23 +85,31 @@ enum SharedLayout {
                 leaf["session"] = name
             }
             leaf["title"] = titles[id]
+            leaf["appearance"] = UUID(uuidString: id).map { look(.pane($0)) }
             ids.insert(id)
-            return ["view": leaf]
+            return (["view": leaf], whole)
         }
         guard let split = node["split"] as? Object, let direction = split["direction"] as? Object,
               let left = split["left"] as? Object, let right = split["right"] as? Object else { return nil }
-        let a = projectNode(left, host: host, ids: &ids, titles: titles)
-        let b = projectNode(right, host: host, ids: &ids, titles: titles)
-        guard let a, let b else { return a ?? b }
-        return ["split": ["direction": direction.keys.first ?? "horizontal", "ratio": split["ratio"] ?? 0.5,
-                          "left": a, "right": b] as Object]
+        func way(_ side: String) -> [String]? { zoomed?.first == side ? zoomed.map { Array($0.dropFirst()) } : nil }
+        let a = projectNode(left, zoomed: way("left"), host: host, ids: &ids, titles: titles, look: look)
+        let b = projectNode(right, zoomed: way("right"), host: host, ids: &ids, titles: titles, look: look)
+        guard let a, let b else { return (a ?? b).map { ($0.node, whole ?? $0.zoomed) } }
+        return (["split": ["direction": direction.keys.first ?? "horizontal", "ratio": split["ratio"] ?? 0.5,
+                           "left": a.node, "right": b.node] as Object],
+                whole ?? a.zoomed.map { ["left"] + $0 } ?? b.zoomed.map { ["right"] + $0 })
     }
 
     @MainActor static func document(_ journal: LayoutJournal.Journal, host: RemoteSessions.Host?,
-                                    titles: [String: String]) throws -> Data? {
-        let sidebar = SessionSidebarStore.shared
+                                    titles: [String: String], styles: SharedAppearance? = nil,
+                                    workspaces: WorkspaceStore = .shared) throws -> Data? {
+        let sidebar = SessionSidebarStore.shared, styles = styles ?? SharedAppearance()
+        // An empty style also says something: there is none any more.
         let windows = project(journal, host: host.map { $0.address + "/" + $0.port } ?? "",
-                              titles: titles, collapsed: sidebar.collapsedTabSplits)
+                              titles: titles, collapsed: sidebar.collapsedTabSplits) { scope in
+            guard host != nil, case .session(let tab) = scope else { return styles.look(of: scope) }
+            return styles.look(of: scope, in: workspaces.workspace(forTab: tab)?.id)
+        }
         guard !windows.isEmpty else { return nil }
         let tabs = windows.flatMap { $0["tabs"] as? [Object] ?? [] }.compactMap { $0["id"] as? String }
         let prefs = DesktopPresentation.shared.preferences
@@ -100,9 +120,8 @@ enum SharedLayout {
         if let host {
             data["collapsed"] = RemoteSessions.shared.collapsed.contains(host)
         } else {
-            let ws = WorkspaceStore.shared
-            data["activeWorkspace"] = ws.activeWorkspaceId.uuidString
-            data["workspaces"] = ws.workspaces.compactMap { w -> Object? in
+            data["activeWorkspace"] = workspaces.activeWorkspaceId.uuidString
+            data["workspaces"] = workspaces.workspaces.compactMap { w -> Object? in
                 let members = w.tabIdentifiers.filter { tabs.contains($0) }
                 guard !members.isEmpty else { return nil }
                 var group: Object = ["id": w.id.uuidString, "name": w.name, "tabs": members,
@@ -110,6 +129,7 @@ enum SharedLayout {
                 if let active = w.activeTabIdentifier, members.contains(active) { group["selected"] = active }
                 group["color"] = w.color
                 group["icon"] = w.icon
+                group["appearance"] = styles.look(of: .workspace(w.id))
                 return group
             }
         }

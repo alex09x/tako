@@ -268,7 +268,8 @@ import Testing
         let presets = ThemePresetStore(directory: themes, searchPaths: [])
         _ = try presets.save(name: "Source", config: "background = #112233\nforeground = #aabbcc\npalette = 1=#ff1122\nfont-family = Monaco\nfont-size = 21\n")
         _ = try presets.save(name: "Dest", config: "background = #eeeeee\nforeground = #222222\npalette = 1=#00ffaa\nfont-family = Menlo\nfont-size = 11\n")
-        try "foreground = #00ff00\n".write(to: themes.appendingPathComponent("Fg"), atomically: true, encoding: .utf8)
+        try "foreground = #00ff00\nselection-background = #445566\n"
+            .write(to: themes.appendingPathComponent("Fg"), atomically: true, encoding: .utf8)
         let styles = ScopedAppearanceStore(fileURL: scene.dir.appendingPathComponent("Appearance.json"), themeSearchPaths: [themes.path])
         try styles.setValue("Source", for: "theme", scope: .workspace(scene.main.id))
         try styles.setValue("Dest", for: "theme", scope: .workspace(scene.legal.id))
@@ -276,12 +277,14 @@ import Testing
         let id = tab.window.stableTabIdentifier, pane = tab.surfaces[0].id
         try styles.setValue("Fg", for: "theme", scope: .session(id))
         try styles.setValue("#333333", for: "cursor-color", scope: .session(id))
+        try styles.setValue("#556677", for: "selection-background", scope: .session(id))
         func theme(_ ws: UUID) -> TerminalTheme {
             styles.effectiveTheme(global: .takoDefault, workspaceID: ws, sessionID: id, paneID: pane)
         }
         let before = theme(scene.main.id)
         #expect(before.background == color("#112233") && before.foreground == color("#00ff00"))
         #expect(before.fontSize == 21 && before.fontFamily == "Monaco" && before.palette[1] == color("#ff1122"))
+        #expect(before.selectionBackground == color("#556677"))
 
         #expect(scene.store.moveTab(id, to: scene.legal.id, around: scene.anchor,
             workspaceStore: scene.workspaces, appearanceStore: styles))
@@ -295,6 +298,41 @@ import Testing
         #expect(styles.document.overrides(for: .workspace(scene.main.id)) == ["theme": "Source"])
         #expect(styles.document.overrides(for: .workspace(scene.legal.id)) == ["theme": "Dest"])
         #expect(styles.document.panes.isEmpty)
+    }
+
+    /// A preset with a palette cannot be stated color by color. The session
+    /// keeps it, with the rest of the source beneath it.
+    @Test func movingASessionPresetWithAPaletteCarriesWhatItLeavesOpen() throws {
+        let scene = WorkspaceSwitchVisualScene(); defer { scene.tearDown() }
+        let themes = scene.dir.appendingPathComponent("themes")
+        let presets = ThemePresetStore(directory: themes, searchPaths: [])
+        _ = try presets.save(name: "Source", config: "background = #112233\nforeground = #aabbcc\npalette = 1=#ff1122\npalette = 3=#ddaa00\nfont-family = Monaco\nfont-size = 21\n")
+        try "background = #0d0d0d\npalette = 1=#00cc00\n"
+            .write(to: themes.appendingPathComponent("Striped"), atomically: true, encoding: .utf8)
+        let styles = ScopedAppearanceStore(fileURL: scene.dir.appendingPathComponent("Appearance.json"), themeSearchPaths: [themes.path])
+        try styles.setValue("Source", for: "theme", scope: .workspace(scene.main.id))
+        try styles.setValue("1=#990000,5=#aa00aa", for: "palette", scope: .workspace(scene.main.id))
+        let tab = scene.addTab(scene.surface("moved", .idle), to: scene.main)
+        let id = tab.window.stableTabIdentifier
+        try styles.setValue("Striped", for: "theme", scope: .session(id))
+        try styles.setValue("17", for: "font-size", scope: .session(id))
+        func theme(_ workspace: UUID) -> TerminalTheme {
+            styles.effectiveTheme(global: .takoDefault, workspaceID: workspace, sessionID: id, paneID: nil)
+        }
+        let before = theme(scene.main.id)
+        #expect(before.background == color("#0d0d0d") && before.foreground == color("#aabbcc") && before.fontSize == 17)
+        #expect([1, 3, 5].map { before.palette[$0] } == ["#00cc00", "#ddaa00", "#aa00aa"].map(color))
+
+        #expect(scene.store.moveTab(id, to: scene.legal.id, around: scene.anchor,
+            workspaceStore: scene.workspaces, appearanceStore: styles))
+        #expect(ThemePresetConfig.configuration(from: theme(scene.legal.id)) == ThemePresetConfig.configuration(from: before))
+        let record = try #require(styles.document.overrides(for: .session(id)))
+        #expect(record["theme"] == "Striped" && record["font-size"] == "17" && record["background"] == nil)
+        let palette = try #require(record["palette"].flatMap(AppearanceValidator.palette))
+        #expect(palette[1] == nil && palette[3] == "#ddaa00" && palette[5] == "#aa00aa")
+
+        // Without a full preset there is only the style of the workspace.
+        #expect(styles.portableSessionFields(inherited: ["palette": "1=#990000"], local: ["theme": "Striped"]) == ["theme": "Striped"])
     }
 
     @Test func detachCarryKeepsTheOldSessionStyleUnderThePanesOwnFields() throws {

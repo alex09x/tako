@@ -41,6 +41,12 @@ layout, its pane says so, and Return offers to watch it or to take it over.
 The server checks revisions on writes. A client with an older copy keeps
 its local changes separate until the newer layout is restored.
 
+The layout includes the theme, the colors and the font that you have chosen
+for a workspace, a tab or a pane. A theme is a file on one Mac, so its colors
+and its font go along with its name. A Mac without the theme shows the same
+colors. Anything else that another client has written into the layout stays
+there when Tako saves its own changes.
+
 ## One writer, many viewers
 
 One client at a time types into a session. When you open a session that

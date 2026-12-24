@@ -69,5 +69,8 @@ public enum ScopedAppearanceResolver {
            let color = TerminalTheme.parseColor(selBgStr) {
             theme.selectionBackground = color
         }
+        for (number, hex) in overrides[AppearanceKey.palette.rawValue].flatMap(AppearanceValidator.palette) ?? [:] {
+            if let color = TerminalTheme.parseColor(hex) { theme.palette[number] = color }
+        }
     }
 }

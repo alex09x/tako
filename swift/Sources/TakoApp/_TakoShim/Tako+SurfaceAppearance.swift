@@ -12,6 +12,14 @@ import AppKit
 import SwiftUI
 import TakoCoreUI
 
+extension Tako.App {
+    /// The themes of the active profile come first.
+    var themeSearchPaths: [String] {
+        let profile = URL(fileURLWithPath: activeConfigPath).deletingLastPathComponent()
+        return [profile.appendingPathComponent("themes").path] + TerminalTheme.themeSearchPaths
+    }
+}
+
 extension Tako.SurfaceView {
     func applyScopedTheme(_ global: TerminalTheme, store: ScopedAppearanceStore, workspaceID: UUID?) {
         applyScopedTheme(global, store: store, workspaceID: workspaceID, sessionID: appearanceSessionID)
@@ -25,12 +33,7 @@ extension Tako.SurfaceView {
         derivedConfig.backgroundColor = Color(nsColor: NSColor(cgColor: effective.background) ?? .black)
     }
 
-    var appearanceThemeSearchPaths: [String] {
-        let profile = (app?.activeConfigPath).map {
-            URL(fileURLWithPath: $0).deletingLastPathComponent().appendingPathComponent("themes").path
-        }
-        return (profile.map { [$0] } ?? []) + TerminalTheme.themeSearchPaths
-    }
+    var appearanceThemeSearchPaths: [String] { app?.themeSearchPaths ?? TerminalTheme.themeSearchPaths }
 
     var appearanceWorkspaceID: UUID? {
         let controller = window?.windowController as? TerminalController

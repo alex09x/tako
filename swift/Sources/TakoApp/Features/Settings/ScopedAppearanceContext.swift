@@ -14,8 +14,7 @@ import TakoCoreUI
 /// The settings dialog edits one explicit scope; inherited values are read
 /// afresh so moving a pane while the dialog is open cannot freeze its parent.
 @MainActor final class ScopedAppearanceContext {
-    static let keys: Set<String> = ["theme", "font-family", "font-size", "background",
-                                    "foreground", "cursor-color", "selection-background"]
+    static let keys = Set(AppearanceKey.allCases.map(\.rawValue))
     let scope: AppearanceScope
     let title: String
     let store: ScopedAppearanceStore

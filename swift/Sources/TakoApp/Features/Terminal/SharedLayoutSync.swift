@@ -15,6 +15,7 @@ import TakoRemote
 final class SharedLayoutSync {
     static let shared = SharedLayoutSync()
     typealias Host = RemoteSessions.Host
+    typealias Send = @MainActor (Host?, [String], Data?) async throws -> Data
     struct Reply: Decodable {
         let revision: UInt64
     }
@@ -28,6 +29,11 @@ final class SharedLayoutSync {
     private var retry: [String: Date] = [:]
     private var conflicts = Set<String>()
     private var revisions: [String: UInt64] = [:]
+    private var members: [String: SharedLayoutMembers] = [:]
+    /// Stands in for takoctl in a test.
+    private let send: Send?
+
+    init(send: Send? = nil) { self.send = send }
 
     private func storageKey(_ key: String) -> String { "SharedLayoutRevision/" + key }
 
@@ -36,6 +42,7 @@ final class SharedLayoutSync {
         queued[key] = nil
         sent[key] = nil
         revisions[key] = nil
+        members[key] = nil
         retry[key] = nil
         conflicts.remove(key)
         UserDefaults.tako.removeObject(forKey: storageKey(key))
@@ -50,15 +57,21 @@ final class SharedLayoutSync {
             }
         }
         let online = RemoteSessions.shared.groups.filter { !$0.loading && $0.failure == nil }
+        let styles = SharedAppearance()
         for host in [Host?.none] + online.map({ Optional($0.host) }) {
             let key = host?.destination ?? ""
             guard !importing.contains(key), !conflicts.contains(key), (retry[key] ?? .distantPast) <= Date(),
-                  let data = try? SharedLayout.document(journal, host: host, titles: titles) else { continue }
-            if active[key] != nil { queued[key] = data; continue }
-            guard sent[key] != data else { continue }
-            queued[key] = data
-            active[key] = Task { await self.publish(key, host: host) }
+                  let data = try? SharedLayout.document(journal, host: host, titles: titles, styles: styles) else { continue }
+            queue(data, for: host)
         }
+    }
+
+    func queue(_ document: Data, for host: Host?) {
+        let key = host?.destination ?? ""
+        if active[key] != nil { queued[key] = document; return }
+        guard sent[key] != document else { return }
+        queued[key] = document
+        active[key] = Task { await self.publish(key, host: host) }
     }
 
     private func publish(_ key: String, host: Host?) async {
@@ -80,6 +93,7 @@ final class SharedLayoutSync {
                     return
                 }
                 revisions[key] = base
+                members[key] = SharedLayoutMembers(answer: initial, remote: host != nil)
             }
             while let document = queued.removeValue(forKey: key) {
                 if document == sent[key] { continue }
@@ -90,7 +104,8 @@ final class SharedLayoutSync {
                 } else {
                     payload = document
                 }
-                let result = try await request(host, ["set", String(base)], input: payload)
+                let whole = try members[key]?.added(to: payload) ?? payload
+                let result = try await request(host, ["set", String(base)], input: whole)
                 guard current() else { return }
                 guard let revision = try JSONDecoder().decode(Envelope.self, from: result).result?.revision,
                       revision == base + 1 else { throw Failure.invalid }
@@ -131,6 +146,7 @@ final class SharedLayoutSync {
 
     func request(_ host: Host?, _ args: [String], input: Data? = nil) async throws -> Data {
         if let host, RemoteSessions.shared.paused.contains(host) { throw Failure.unavailable }
+        if let send { return try await send(host, args, input) }
         guard let cli = CommandLineTool.bundled else { throw Failure.unavailable }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: cli)
@@ -170,9 +186,10 @@ final class SharedLayoutSync {
         try await operation()
     }
 
-    func accepted(_ host: Host, revision: UInt64) {
+    func accepted(_ host: Host, revision: UInt64, layout: SharedLayout.Object) {
         let key = host.destination
         revisions[key] = revision
+        members[key] = SharedLayoutMembers(of: layout, remote: true)
         sent[key] = nil
         conflicts.remove(key)
         retry[key] = nil

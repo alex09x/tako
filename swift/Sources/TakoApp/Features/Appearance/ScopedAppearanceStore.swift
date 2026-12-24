@@ -60,6 +60,13 @@ public final class ScopedAppearanceStore {
         try Self.validateIdentity(scope)
 
         var draft = document
+        if appearanceKey == .theme, let absent = draft.overrides(for: scope)?[key], absent != value, installedTheme(absent) == nil {
+            // The colors came with a shared layout, in the place of a theme
+            // that this computer does not have. They leave with its name.
+            for color in Self.carriedColorKeys.union([AppearanceKey.palette.rawValue]) {
+                draft.setOverride(nil, for: color, scope: scope)
+            }
+        }
         draft.setOverride(value, for: key, scope: scope)
 
         // Attempt persistence first; throws on failure
