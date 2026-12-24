@@ -11,8 +11,10 @@
 macOS decides by the responsible process. This starts the built app's own
 server in a private directory and checks that Tako's windowless process is
 responsible for the server and for a program in a session: after a start by
-hand, after the app on disk was replaced, and that the process ends with the
-last session. It opens no window and asks for no permission.
+hand, after the app on disk was replaced, after the next launch, which replaces
+the server as well, and that the process ends with the last session. A server
+that does not belong to an app stays as it is, and so does one that somebody
+uses. It opens no window and asks for no permission.
 
     scripts/server-host-check.py target/macapp/Tako.app
 """
@@ -20,6 +22,8 @@ import ctypes
 import json
 import os
 import shutil
+import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -85,14 +89,32 @@ def main(app):
         with open(out) as f:
             return int(f.read())
 
-    hosts = set()
-    by_hand = None
-    try:
-        # A server nobody answers for, as one started from a shell is.
-        by_hand = subprocess.Popen([os.path.join(copy, "Contents/Helpers/tako-server"), "server", "serve"],
-                                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    def ask(name):
+        """A connection to the session itself, as the server makes one."""
+        asking = socket.socket(socket.AF_UNIX)
+        asking.connect(os.path.join(home, "broker/s", name))
+        return asking
+
+    def serve(program):
+        server = subprocess.Popen([program, "server", "serve"], env=env, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, start_new_session=True)
         wait("a server started by hand", lambda: subprocess.run(
             [takoctl, "server", "status"], env=env, capture_output=True).returncode == 0)
+        return server
+
+    hosts = set()
+    by_hand = stopped = None
+    try:
+        bundled = os.path.join(copy, "Contents/Helpers/tako-server")
+        standalone = os.path.join(home, "tako")
+        shutil.copy2(bundled, standalone)
+        by_hand = serve(standalone)
+        expect("a server outside an app is left alone", tool("server", "start")["pid"] == by_hand.pid)
+        tool("server", "stop")
+        by_hand.wait(5)
+
+        # A server nobody answers for, as one started from a shell is.
+        by_hand = serve(bundled)
         old = session("before")
 
         server = tool("server", "start")["pid"]
@@ -122,14 +144,47 @@ def main(app):
         expect("an update keeps the server and its access", alive(server) and parent(server) == host
                and responsible(server) == host and responsible(program) == host)
 
+        gate = os.path.join(home, "gate")
+        sessions.append("job")
+        job = subprocess.Popen([takoctl, "session", "run", "job", "--", "/bin/sh", "-c",
+                                f"while ! test -e {gate}; do sleep 0.1; done; exit 7"],
+                               env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        wait("a command runs in a session", lambda: any(
+            row["name"] == "job" and row["clients"] for row in tool("session", "list")))
+        expect("a launch leaves a server alone that somebody uses", tool("server", "start")["pid"] == server)
+        # The server leaves out a session that does not answer in time.
+        with ask("job") as asking:
+            stopped = asking.getsockopt(0, 2)  # SOL_LOCAL, LOCAL_PEERPID
+        os.kill(stopped, signal.SIGSTOP)
+        expect("a session that does not answer counts as used", tool("server", "start")["pid"] == server)
+        os.kill(stopped, signal.SIGCONT)
+        stopped = None
+        open(gate, "w").close()
+        expect("the command's exit status arrives", job.wait(10) == 7)
+        sessions.remove("job")
+
+        # A program that only asks a session something does not have it.
+        with ask("after"):
+            latest = tool("server", "start")["pid"]
+        expect("the next launch replaces the server of the older app", latest != server and not alive(server))
+        second = responsible(latest)
+        hosts.add(second)
+        expect("the new server has a process of its own", second not in (host, latest) and parent(latest) == second)
+        expect("the sessions keep running and keep their access",
+               alive(old) and alive(program) and alive(host) and responsible(program) == host)
+        expect("a program in a new session answers to the new process", responsible(session("latest")) == second)
+        expect("another start changes nothing", tool("server", "start")["pid"] == latest)
+
         for name in list(sessions):
             tool("session", "close", name)
             sessions.remove(name)
         wait("closed sessions end", lambda: not alive(old) and not alive(program))
         tool("server", "stop")
-        wait("the process ends with the last session", lambda: not alive(host), 15)
+        wait("the processes end with the last session", lambda: not alive(host) and not alive(second), 15)
         print("server host: ok")
     finally:
+        if stopped:
+            os.kill(stopped, signal.SIGCONT)
         # Only what this check started: its sessions, its server, its hosts.
         for name in sessions:
             subprocess.run([takoctl, "session", "close", name], env=env, capture_output=True, timeout=20)

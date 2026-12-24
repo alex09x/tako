@@ -65,6 +65,12 @@ Sessions that were started by Tako 0.3 or older cannot be watched or taken
 over. Detach them in the other client first. After an update of Tako this
 applies to the sessions from before the update, until you start them anew.
 
+## Updates
+
+An update of Tako replaces the server on this Mac at its next launch if no
+client has any of its sessions. Otherwise that happens at a later launch. The
+sessions keep running either way.
+
 ## Remote panes on relaunch
 
 The desktop journal keeps the host, port, session name, PID and creation time

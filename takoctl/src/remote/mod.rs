@@ -13,7 +13,14 @@ mod signals;
 #[cfg(test)]
 mod tests;
 use std::process::ExitCode;
+use tako_client::FEATURES;
 use tako_client::commands::{self, HELP};
+
+/// Whether a server with these `features` can do less than this client.
+fn lacks_features(features: &serde_json::Value) -> bool {
+    let known = features.as_array().map_or(&[][..], Vec::as_slice);
+    !FEATURES.iter().all(|f| known.iter().any(|k| k == f))
+}
 
 fn dispatch(argv: &[String]) -> Option<ExitCode> {
     let raw: Vec<_> = argv.iter().map(String::as_str).collect();
