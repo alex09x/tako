@@ -43,7 +43,7 @@ struct LocalSessionServerTests {
         #expect(LocalPaneLaunch(id: UUID(), saved: plan.name, cli: "/tmp/client", config: nil).name == plan.name)
         #expect(LocalPaneLaunch(id: id, saved: "../bad", cli: "/tmp/client", config: nil).name == plan.name)
         let resumed = LocalPaneLaunch(id: id, saved: "work", cli: "/tmp/client", config: nil)
-        #expect(resumed.argv == ["/tmp/client", "session", "attach", "work", "--reconnect"])
+        #expect(resumed.argv == SessionJoin.attach.local("work", cli: "/tmp/client"))
         let view = Tako.SurfaceView(frame: .zero)
         view.localSessionName = plan.name
         let data = try JSONEncoder().encode(view)

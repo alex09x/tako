@@ -14,7 +14,12 @@ enum TakoPTYEnvironment {
     /// Automation hosts and build tools frequently set NO_COLOR for their
     /// own logs. A GUI terminal must not leak that launcher preference into
     /// every interactive shell and silently disable application color.
-    static let variablesRemovedFromChild = ["NO_COLOR"]
+    /// `graphemeWidth` is that of the terminal Tako was started from.
+    static let variablesRemovedFromChild = ["NO_COLOR", graphemeWidth]
+
+    /// Tells the clients of Tako Server how this terminal places characters
+    /// that are made of several.
+    static let graphemeWidth = "TAKO_GRAPHEME_WIDTH"
 
     /// What the terminal calls itself to the programs running inside it.
     ///

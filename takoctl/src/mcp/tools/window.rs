@@ -28,8 +28,8 @@ pub fn tools() -> Vec<McpTool> {
                 "properties": {
                     "action": {
                         "type": "string",
-                        "enum": ["state", "set", "float", "dock", "maximize", "unmaximize", "minimize", "restore", "frame", "move"],
-                        "description": "What to do (default: state, which only reads)"
+                        "enum": ["state", "set", "float", "dock", "maximize", "unmaximize", "minimize", "restore", "frame", "move", "takeover"],
+                        "description": "What to do (default: state, which only reads). takeover: a pane that watches a session, or has lost it to another client, types into it from now on, and the other client is disconnected"
                     },
                     "state": {
                         "type": "string",

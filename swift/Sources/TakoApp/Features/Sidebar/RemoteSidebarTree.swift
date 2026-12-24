@@ -47,9 +47,7 @@ final class RemoteSidebarTree {
         for group in groups {
             for row in group.rows {
                 let key = store.key(group.host, row)
-                guard let pane = store.bindings[key]?.pane,
-                      let win = pane.window ?? BaseTerminalController.owningController(for: pane)?.window,
-                      !Tako.CustomTabGroup.isClosed(win) else { continue }
+                guard let pane = store.bindings[key]?.pane, pane.openWindow != nil else { continue }
                 rows[pane.id] = row
                 attached.insert(key)
             }

@@ -37,6 +37,7 @@ extension ControlServer {
         do {
             request = try ControlRequest.parse(try Self.readRequest(client, deadline: .now() + Self.readTimeout))
             request.clientFD = client
+            request.clientPID = Self.peerProcess(client)
             request.onStreamClose = streamClose
             // Only while the connection is this server's: once answered, the
             // descriptor is closed and its number may be another file's.
@@ -171,6 +172,14 @@ extension ControlServer {
                 }
             }
         }
+    }
+
+    /// The process that has made the connection.
+    static func peerProcess(_ fd: Int32) -> pid_t? {
+        var process: pid_t = 0
+        var size = socklen_t(MemoryLayout<pid_t>.size)
+        guard getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &process, &size) == 0, process > 0 else { return nil }
+        return process
     }
 
     /// Whether the client has closed or reset its end.

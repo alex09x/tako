@@ -125,7 +125,7 @@ struct SurfaceBindingActionTests {
     @Test func clipboardSelectionAndClearActions() {
         let (view, window) = hostedSurface()
         defer { window.close() }
-        view.core.feed(bytes: Data("clear-marker".utf8))
+        view.core.feed(bytes: Data(((1...200).map { "line \($0)\r\n" }.joined() + "clear-marker").utf8))
 
         #expect(!view.performBindingAction("copy_to_clipboard"))
         #expect(view.performBindingAction("select_all"))
@@ -142,6 +142,8 @@ struct SurfaceBindingActionTests {
         #expect(!view.performBindingAction("paste_from_clipboard"))
 
         #expect(view.performBindingAction("clear_screen"))
-        #expect(!view.core.bufferText().contains("clear-marker"))
+        let text = view.core.bufferText()
+        #expect(!text.contains("clear-marker") && !text.contains("line"), "also what has scrolled off")
+        #expect(view.scrollbackLength == 0)
     }
 }

@@ -108,6 +108,12 @@ extension Tako.SurfaceView {
             // Empty when this copy serves no socket: never one inherited
             // from, or owned by, another copy of Tako.
             environment["TAKO_SOCKET"] = ControlCommands.socketPath
+            // A session that starts from here places characters as this pane
+            // does.
+            if theme.graphemeWidthMethod == .legacy, environment[TakoPTYEnvironment.graphemeWidth] == nil {
+                environment[TakoPTYEnvironment.graphemeWidth] = "legacy"
+            }
+            releaseGrid()
             var initialCols = cols
             var initialRows = rows
             let candidateSize = bounds.size.width > 0 && bounds.size.height > 0
@@ -194,6 +200,8 @@ extension Tako.SurfaceView {
                                 self.applyTerminalTitle(title)
                                 self.publishEvent(type: "title", payload: ["title": .string(title)])
                             case .clipboardSet(let text):
+                                // It was copied where the program is used.
+                                guard !self.watching else { break }
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(text, forType: .string)
                             case .notification(let title, let body):
@@ -315,11 +323,16 @@ extension Tako.SurfaceView {
                                     ]
                                 )
                             case .clipboardQuery:
-                                guard self.owningApp?.config.clipboardRead ?? false else { break }
+                                guard !self.watching, self.owningApp?.config.clipboardRead ?? false else { break }
                                 let text = NSPasteboard.general.string(forType: .string) ?? ""
-                                let replyOutcome = self.core.feedWithOutcome(bytes: Data("\u{1b}]52;c;\(Data(text.utf8).base64EncodedString())\u{07}".utf8))
-                                if !replyOutcome.output.isEmpty { self.pty?.write(replyOutcome.output) }
-                            case .sizeRequest: break
+                                self.pty?.write(Data("\u{1b}]52;c;\(Data(text.utf8).base64EncodedString())\u{07}".utf8))
+                            case .sizeRequest(let rows, let cols):
+                                // Any program can print it. A client that has
+                                // a reason to ask uses `pane grid`, and has
+                                // only this if Tako serves no socket.
+                                guard self.watching, ControlCommands.socketPath.isEmpty, let started,
+                                      let grid = TerminalGridSize(cols: Int(cols), rows: Int(rows)) else { break }
+                                self.keepGrid(grid, for: started.child)
                             case .contextPush, .contextPop, .contextClear:
                                 self.updateContextState()
                                 self.publishEvent(type: "context", payload: self.currentContextPayload())

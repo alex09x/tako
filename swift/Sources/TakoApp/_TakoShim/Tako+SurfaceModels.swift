@@ -106,7 +106,11 @@ extension Tako {
         /// it stays open with the program's output after it exits.
         var program: [String]?
         var localSessionName: String?
+        /// The session of that name that the user has chosen.
+        var sessionMark: SessionMark?
         var remoteSession: RemotePaneIdentity?
+        /// How the pane joins the session that one of the two names.
+        var sessionJoin = SessionJoin.attach
         var pluginCard: PluginCard?
         /// False for terminals that are never restored (the quick terminal):
         /// their shell is not put in a session that would outlive Tako.

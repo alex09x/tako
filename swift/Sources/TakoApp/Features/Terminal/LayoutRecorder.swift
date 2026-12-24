@@ -202,8 +202,11 @@ enum LayoutRecorder {
                 let workspaceID = WorkspaceStore.shared.workspace(forTab: tabID)?.id
                 let windowTabIDs = group.windows.filter { !Tako.CustomTabGroup.isClosed($0) }.map(\.stableTabIdentifier)
                 for surface in controller.surfaceTree {
-                    let privateInput = SecureInput.shared.global || surface.isSecureInput || SecureInput.shared.isSecure(for: surface)
-                    surface.persistence?.rememberPlacement(workspaceID: workspaceID, tabIdentifier: tabID,
+                    guard let session = surface.persistence else { continue }
+                    // Not for a password prompt: the terminal would be asked
+                    // twice a second, and the directory is no secret then.
+                    let privateInput = SecureInput.shared.isSecure(for: ObjectIdentifier(surface))
+                    session.rememberPlacement(workspaceID: workspaceID, tabIdentifier: tabID,
                         workingDirectory: privateInput ? nil : surface.pwd, windowTabIdentifiers: windowTabIDs)
                 }
             }

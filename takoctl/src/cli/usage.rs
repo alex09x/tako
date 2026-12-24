@@ -50,6 +50,8 @@ commands:
   pane move --window new  move the pane out of its tab into a new window
   pane move --into PANE   move the pane into PANE's tab beside it (--split right|left|
                           down|up, default right); a tab it leaves empty closes
+  pane takeover           a pane that watches a session, or has lost it to another client,
+                          types into it from now on; the other client is disconnected
   window [list]           every window: id, tabs, frame, minimized, fullscreen
   window new              a new window (--cwd DIR, --state STATE, --frame X,Y,W,H);
                           prints its pane id

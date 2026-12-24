@@ -146,7 +146,8 @@ enum ControlCommands {
     /// Answers `request`, now or -- for work done off the main thread or
     /// that waits on the user -- later, exactly once.
     static func handle(_ request: ControlRequest, reply: @escaping @Sendable (ControlResponse) -> Void) {
-        handle(request, all: panes(), reply: reply)
+        let all = panes()
+        handle(request.fromShownPane(all), all: all, reply: reply)
     }
 
     static func handle(_ request: ControlRequest, all: [Pane], reply: @escaping @Sendable (ControlResponse) -> Void) {

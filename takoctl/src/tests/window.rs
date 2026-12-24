@@ -38,6 +38,7 @@ fn pane_actions_and_states() {
         "minimize",
         "restore",
         "state",
+        "takeover",
     ] {
         assert_eq!(
             ok(&["pane", action, "--target", "abc"]).args["action"],
@@ -217,6 +218,10 @@ fn pane_window_and_config_answers_read_as_lines() {
         render("pane", &pane),
         "p1  minimized (restores to maximized)  [tab not shown]\n"
     );
+    for (watching, line) in [(true, "p1  tiled  watching\n"), (false, "p1  tiled\n")] {
+        let pane = json!({"id": "p1", "state": "tiled", "shown": true, "watching": watching});
+        assert_eq!(render("pane", &pane), line);
+    }
     assert_eq!(
         render("pane", &json!({"id": "p1", "window": "window-9"})),
         "p1 moved to window-9\n"

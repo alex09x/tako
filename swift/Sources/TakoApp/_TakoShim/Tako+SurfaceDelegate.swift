@@ -77,11 +77,15 @@ extension Tako.SurfaceView {
             updatePtyPixelSize(cols: cols, rows: rows)
         }
 
-        private func updatePtyPixelSize(cols: Int, rows: Int) {
+        func updatePtyPixelSize(cols: Int, rows: Int) {
             let pixels = ptyPixelSize(cols: cols, rows: rows)
             core.setPixelSize(widthPx: UInt32(pixels.width), heightPx: UInt32(pixels.height))
-            pty?.resize(cols: UInt16(clamping: max(cols, 1)), rows: UInt16(clamping: max(rows, 1)),
-                        pixelWidth: pixels.width, pixelHeight: pixels.height)
+            let grid = PTY.Grid(cols: UInt16(clamping: max(cols, 1)), rows: UInt16(clamping: max(rows, 1)))
+            // A client that only watches draws everything anew after each
+            // change of its terminal. Its text gets smaller with the pane,
+            // while the grid stays, and it has no use for the pixels.
+            if fixedGrid != nil, pty?.grid == grid { return }
+            pty?.resize(cols: grid.cols, rows: grid.rows, pixelWidth: pixels.width, pixelHeight: pixels.height)
         }
 
         /// PTY and engine sizes describe the same text grid in device pixels.

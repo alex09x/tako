@@ -82,7 +82,8 @@ fn pane(args: &mut Map<String, Value>, positional: &mut Vec<String>) -> Result<(
         return Err(format!("pane {action} does not take a frame"));
     }
     match action.as_str() {
-        "state" | "float" | "dock" | "maximize" | "unmaximize" | "minimize" | "restore" => {}
+        "state" | "float" | "dock" | "maximize" | "unmaximize" | "minimize" | "restore"
+        | "takeover" => {}
         "frame" => positional_frame(args, positional)?,
         "set" => match (positional.is_empty(), args.contains_key("state")) {
             (true, true) => {}
@@ -127,7 +128,7 @@ fn pane(args: &mut Map<String, Value>, positional: &mut Vec<String>) -> Result<(
         }
         other => {
             return Err(format!(
-                "unknown pane action \"{other}\"; use state, set, float, dock, maximize, unmaximize, minimize, restore, frame or move"
+                "unknown pane action \"{other}\"; use state, set, float, dock, maximize, unmaximize, minimize, restore, frame, takeover or move"
             ));
         }
     }

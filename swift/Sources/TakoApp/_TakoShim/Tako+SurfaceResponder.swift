@@ -52,7 +52,7 @@ extension Tako.SurfaceView {
             if isSeen { controller.focusedSurface = self } else { controller.setFocusedSurfaceUnseen(self) }
         }
         BroadcastInputStore.shared.setLeader(paneId: id)
-        if isSecureInput { SecureInput.shared.setScoped(self, isSecure: true, focused: true) }
+        secureInputFocus(true)
         // Seen only in the key window. A restored tab's pane takes its focus
         // back as its canvas lays out -- behind the selected tab, or in a
         // workspace not shown -- and nobody saw it; when its window becomes
@@ -70,7 +70,7 @@ extension Tako.SurfaceView {
 
     func didLoseSurfaceFocus() {
         if TerminalLeader.shared.surface === self { TerminalLeader.shared.cancel() }
-        if isSecureInput { SecureInput.shared.setScoped(self, isSecure: true, focused: false) }
+        secureInputFocus(false)
         crab.unfocused()
     }
 

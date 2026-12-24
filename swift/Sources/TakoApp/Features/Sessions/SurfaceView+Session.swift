@@ -31,59 +31,11 @@ extension Tako.SurfaceView {
         }
     }
 
-    /// The process in front on the terminal the shell runs on -- the
-    /// running command, or the shell itself -- and that terminal. For a
-    /// persistent session that is the runtime's terminal, not the client's
-    /// pty Tako holds.
-    var foregroundProcess: (pid: Int, tty: String?)? {
-        if let session = persistence {
-            guard let shell = session.shellPID else { return nil }
-            return SessionShell.terminal(ofShell: shell).map { ($0.foregroundPID, $0.ttyName) }
-        }
-        guard let pty, let pid = pty.foregroundPID else { return nil }
-        return (pid, pty.ttyName)
-    }
-
-    /// The shell's own process.
-    var shellProcessID: Int? {
-        if let session = persistence { return session.shellPID.map(Int.init) }
-        return pty.map { Int($0.child) }
-    }
-
-    /// Asks the runtime which process the session's shell is, once it is
-    /// attached. A session reattached may have a command running that
-    /// another Tako saw start: `adoptingItsCommand` takes it on.
-    func learnShellPID(_ session: SurfaceSession, adoptingItsCommand: Bool = false) {
-        guard let runtime = session.guardedRuntime else { return }
-        let name = session.name, env = session.environment
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            let pid = RuntimeCommand.sessionPID(runtime, name: name, environment: env)
-            let running = adoptingItsCommand ? pid.flatMap(SessionShell.runningCommand(ofShell:)) : nil
-            DispatchQueue.main.async {
-                guard let self, self.persistence === session else { return }
-                session.shellPID = pid
-                if let running { self.adoptRunningCommand(running, quietSince: session.record.quietSince) }
-            }
-        }
-    }
-
-    /// A quiet program -- ssh, `tail -f`, an agent -- runs on as it did
-    /// before Tako restarted, and its tab shows it live again, quiet since
-    /// `quietSince` -- when the last Tako saw it print -- not since now. A
-    /// job is left alone: its clock would start now, not when it did.
-    func adoptRunningCommand(_ line: String, quietSince: Date? = nil) {
-        guard !isCommandRunning else { return }
-        let kind = commandKind(of: line)
-        guard kind != .batch else { return }
-        crab.isFocused = isBeingLookedAt
-        crab.commandStarted(kind: kind, probe: liveProbe(for: line), quietSince: quietSince)
-        commandStarted()
-        Tako.TabBarController.refreshAll()
-    }
-
-    /// A line from Tako, not from the shell, in the terminal itself.
+    /// A line from Tako, not from the shell, in the terminal itself. A program
+    /// with a screen of its own has used all rows, so its picture moves up.
     func sessionNotice(_ text: String) {
-        core.feed(bytes: Data("\r\n\u{1b}[33m[Tako] \(text)\u{1b}[0m\r\n".utf8))
+        let below = core.modes().alternateScreen ? "\u{1b}[999;1H" : ""
+        core.feed(bytes: Data("\(below)\r\n\u{1b}[K\u{1b}[33m[Tako] \(text)\u{1b}[0m\r\n".utf8))
         scheduleRedraw()
     }
 

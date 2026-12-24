@@ -15,8 +15,15 @@ import TakoCoreUI
 
 /// Internal UNIX pseudo-terminal pair management for Tako.SurfaceView.
 final class PTY {
+    struct Grid: Equatable {
+        let cols: UInt16
+        let rows: UInt16
+    }
+
     let master: Int32
     let child: pid_t
+    /// What the process was last told.
+    private(set) var grid: Grid
     /// False once the process was told to end or its terminal reached EOF.
     /// Read from any thread.
     var alive: Bool { aliveLock.withLock { _alive } }
@@ -39,11 +46,7 @@ final class PTY {
 
     /// Whether the process has turned off terminal echo in canonical mode (e.g. sudo password prompt).
     var isPasswordMode: Bool {
-        guard master >= 0 else { return false }
-        var attr = termios()
-        guard tcgetattr(master, &attr) == 0 else { return false }
-        let flags = attr.c_lflag
-        return (flags & tcflag_t(ICANON)) != 0 && (flags & tcflag_t(ECHO)) == 0
+        master >= 0 && SessionShell.asksForPassword(onTerminal: master)
     }
 
     private var exitSource: DispatchSourceProcess?
@@ -190,6 +193,7 @@ final class PTY {
         free(childDir)
         master = masterFD
         child = pid
+        grid = Grid(cols: cols, rows: rows)
         startError = startFailure
         watchExit()
     }
@@ -226,6 +230,7 @@ final class PTY {
     func resize(cols: UInt16, rows: UInt16, pixelWidth: UInt16 = 0, pixelHeight: UInt16 = 0) {
         var size = winsize(ws_row: rows, ws_col: cols, ws_xpixel: pixelWidth, ws_ypixel: pixelHeight)
         _ = ioctl(master, TIOCSWINSZ, &size)
+        grid = Grid(cols: cols, rows: rows)
     }
 
     func readLoop(targetQueue: DispatchQueue = .main, onData: @escaping (Data) -> Void, onExit: @escaping () -> Void) {
@@ -269,6 +274,17 @@ final class PTY {
     /// -- a surface's close() and then its deinit -- must not close the
     /// number again: by then it may belong to another file.
     private var masterClosed = false
+
+    /// True once Tako itself has ended the process: its pane was closed, or
+    /// another process took its place.
+    var endedByTako: Bool { masterClosed }
+
+    /// In seconds of system uptime.
+    var startedAt = ProcessInfo.processInfo.systemUptime
+
+    /// Whether the client of a session has run long enough to have had it. One
+    /// that ends sooner has failed, and the next one most likely would too.
+    var settled: Bool { ProcessInfo.processInfo.systemUptime - startedAt >= 10 }
 
     @discardableResult
     func terminate() -> DispatchWorkItem? {

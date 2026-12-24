@@ -208,9 +208,8 @@ extension Tako.SurfaceView {
             resetTerminal()
             return true
         case "clear_screen":
-            // The screen only: the engine has no scrollback erase, so what
-            // scrolled off stays in history.
-            feed(data: Data("\u{1b}[H\u{1b}[2J".utf8))
+            // The history goes too, as with `clear`.
+            feed(data: Data("\u{1b}[H\u{1b}[2J\u{1b}[3J".utf8))
             scheduleRedraw()
             return true
         case "copy_to_clipboard":

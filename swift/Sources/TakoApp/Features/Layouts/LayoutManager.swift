@@ -78,7 +78,7 @@ enum LayoutManager {
         case .leaf(let surface):
             let cwd = surface.pwd
             let title = surface.title
-            let command = surface.runProgram
+            let command = surface.runProgram ?? surface.sessionCommand()
             let pane = LayoutPane(
                 title: title.isEmpty ? nil : title,
                 cwd: cwd,

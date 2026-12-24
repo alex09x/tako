@@ -6,7 +6,7 @@
 // SPDX-License-Identifier: MIT
 
 use super::signals;
-use tako_client::{Client, wire::Result};
+use tako_client::{Client, FEATURES, Options, wire::Result};
 
 /// One helper per local PTY. Use the surface UUID as the broker session key.
 /// Only a successful create or a verified live session can reach attach.
@@ -15,12 +15,18 @@ pub(super) fn connect(name: &str, shell: &[&str]) -> Result<()> {
         return Err("invalid local pane or shell".into());
     }
     let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
-    let mut client = Client::open(None, true)?.with_signals(signals::mirror);
+    let mut client = Client::open_with(None, true, &FEATURES)?.with_callbacks(signals::CALLBACKS);
     if client.info(name).is_err() {
         // Creation is exclusive. An occupied name is never replaced.
         client.create(name, shell, cwd.to_str())?;
     }
-    client.reconnecting(None, name)
+    let options = Options {
+        reconnect: true,
+        // A pane is left by closing it.
+        no_detach_key: true,
+        ..Options::default()
+    };
+    client.join(None, name, options)
 }
 
 fn valid_pane(name: &str) -> bool {

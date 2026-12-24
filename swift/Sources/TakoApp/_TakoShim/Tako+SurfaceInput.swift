@@ -21,7 +21,7 @@ extension Tako.SurfaceView {
         func setupCoreAndPty(workingDir: String?, restoring snapshot: SessionSnapshot? = nil,
                                      restored: Bool = false, hadPersistentSession: Bool = false,
                                      allowsPersistence: Bool = true, program: [String]? = nil,
-                                     programEnvironment: [String: String] = [:]) {
+                                     programEnvironment: [String: String] = [:], join: SessionJoin = .attach) {
             runProgram = program
             let isolated = LocalPaneLaunch.isolatedTest
             let client = isolated ? nil : CommandLineTool.bundled
@@ -53,13 +53,7 @@ extension Tako.SurfaceView {
             // the pane just sits there dead: no new prompt, no "process
             // exited" message, nothing. Callers that want different behavior
             // can still overwrite `onExit` after construction.
-            onExit = { view in
-                NotificationCenter.default.post(
-                    name: Tako.Notification.takoCloseSurface,
-                    object: view,
-                    userInfo: ["process_alive": false]
-                )
-            }
+            onExit = { view in view.closeAfterExit() }
 
             // Same story as `onExit`, found the same way (declared, called
             // from real pointer handling -- now the inherited surface's -- and
@@ -102,8 +96,10 @@ extension Tako.SurfaceView {
             }
             let standaloneRestore = restored && localSessionName == nil && program == nil
             if program == nil, let cli = client {
-                let plan = LocalPaneLaunch(id: id, saved: localSessionName, cli: cli, config: owningApp?.config)
+                let plan = LocalPaneLaunch(id: id, saved: localSessionName, cli: cli, config: owningApp?.config,
+                                           join: join, only: sessionMark, environment: programEnvironment)
                 localSessionName = plan.name
+                LocalSessionServer.shared.follow(self)
                 startProcess(workingDir: workingDir, program: plan.argv, environment: programEnvironment)
             } else if let program {
                 // The pane outlives its program: what it printed, and how it
@@ -127,7 +123,13 @@ extension Tako.SurfaceView {
                         }
                     }
                 }
-                let argv = client.map { LocalPaneLaunch.command(program, cli: $0, id: id) } ?? program
+                let argv = client.map {
+                    LocalPaneLaunch.command(program, cli: $0, id: id, environment: programEnvironment)
+                } ?? program
+                if argv != program {
+                    taskSessionName = LocalPaneLaunch.task(of: id)
+                    LocalSessionServer.shared.shells.find(for: self)
+                }
                 startProcess(workingDir: workingDir, program: argv, environment: programEnvironment)
             } else if isolated {
                 startProcess(workingDir: workingDir)
@@ -146,6 +148,9 @@ extension Tako.SurfaceView {
         /// Programs may repeat OSC titles on every repaint. Keep protocol
         /// events intact, but publish UI state only when its value changes.
         func applyTerminalTitle(_ value: String) {
+            // The screen of a session begins with a reset, and that has no title.
+            let name = value.isEmpty ? remoteSession?.name : nil
+            let value = name.map(SessionDisplay.nickname) ?? value
             guard title != value else { return }
             title = value
             onTitleChange?(self)
@@ -157,9 +162,7 @@ extension Tako.SurfaceView {
         /// surface, when a reattach found no session and a new one starts.
         public func focusDidChange(_ focused: Bool) {
             self.focused = focused
-            if isSecureInput {
-                SecureInput.shared.setScoped(self, isSecure: true, focused: focused)
-            }
+            secureInputFocus(focused)
             if focused {
                 acknowledgeSeen()
                 reflowToCurrentBounds(forcePtyResize: true)

@@ -164,7 +164,7 @@ class CiStageTests(unittest.TestCase):
         r, calls = self.run_stage("persist-e2e-tests")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         [unsharded] = self.persist_runs(calls)
-        self.assertEqual(len(unsharded), 32)
+        self.assertEqual(len(unsharded), 33)
         seen = []
         for i in (1, 2):
             os.remove(os.path.join(self.dir, "target", "calls.log"))

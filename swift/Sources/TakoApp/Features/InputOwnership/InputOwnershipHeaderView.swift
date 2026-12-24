@@ -13,12 +13,10 @@ import SwiftUI
 /// Top pane header bar indicating input ownership: locked, or taken over.
 public struct InputOwnershipHeaderView: View {
     let paneId: UUID
-    var isSecureInput: Bool = false
     @ObservedObject var store: InputOwnershipStore = .shared
 
-    public init(paneId: UUID, isSecureInput: Bool = false) {
+    public init(paneId: UUID) {
         self.paneId = paneId
-        self.isSecureInput = isSecureInput
     }
 
     private var inputState: PaneInputState {

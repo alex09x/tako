@@ -42,7 +42,7 @@ Tako exposes its capabilities through both a stdio **MCP server** (`takoctl mcp`
 | **Open artifact overlay** | `tako_overlay_open` | `takoctl overlay open <file> [--split dir] [--type type]` |
 | **Close overlay** | `tako_overlay_close` | `takoctl overlay close [--target ID]` |
 | **Overlay status** | `tako_overlay_status` | `takoctl overlay status [--target ID]` |
-| **Pane state** | `tako_pane` | `takoctl pane [state\|float\|dock\|maximize\|unmaximize\|minimize\|restore\|set STATE\|move]` |
+| **Pane state** | `tako_pane` | `takoctl pane [state\|float\|dock\|maximize\|unmaximize\|minimize\|restore\|set STATE\|move\|takeover]` |
 | **Windows** | `tako_window` | `takoctl window [list\|new\|minimize\|restore\|fullscreen\|focus\|frame\|close]` |
 | **Settings** | `tako_config` (scope `config`) | `takoctl config [list\|get\|set\|add\|unset\|path\|reload]` |
 
@@ -256,6 +256,7 @@ takoctl pane minimize --target <id> --no-select           # leave the keyboard w
 takoctl pane restore --target <id>                        # back exactly as it was
 takoctl pane move --target <id> --window new              # out into a window of its own
 takoctl pane move --target <id> --into <other> --split right  # into <other>'s tab, beside it
+takoctl pane takeover --target <id>                       # type into the session that the pane only watches or has lost
 takoctl window new --state maximized --frame 0,0,1280,800 # a window of its own
 takoctl window fullscreen on                              # and on/off/toggle, minimize, restore, focus
 ```

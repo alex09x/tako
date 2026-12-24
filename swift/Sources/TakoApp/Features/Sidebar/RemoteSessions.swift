@@ -91,9 +91,8 @@ final class RemoteSessions: ObservableObject {
             pause(host, false)
             for (key, link) in bindings where key.hasPrefix(host.id + "/") {
                 guard let pane = link.pane, pane.pty == nil, pane.remoteSession?.host == host,
-                      let win = pane.window ?? BaseTerminalController.owningController(for: pane)?.window,
-                      !Tako.CustomTabGroup.isClosed(win) else { continue }
-                link.pendingRestore = true
+                      pane.openWindow != nil else { continue }
+                link.wait()
                 pane.crab.reconnecting()
             }
         }
@@ -176,11 +175,11 @@ final class RemoteSessions: ObservableObject {
         }
     }
 
-    func open(_ host: Host, row: Row?, in window: NSWindow?) {
+    func open(_ host: Host, row: Row?, as join: SessionJoin = .attach, in window: NSWindow?) {
         guard !paused.contains(host), let window, let controller = window.windowController as? BaseTerminalController,
               let surface = controller.focusedSurface ?? controller.surfaceTree.first else { return }
         if let row {
-            attach(host, row, beside: surface, in: window)
+            attach(host, row, as: join, beside: surface, in: window)
             return
         }
         guard !forgetting.contains(host), creating.insert(host).inserted else { return }
@@ -190,7 +189,8 @@ final class RemoteSessions: ObservableObject {
             do {
                 // Omit the program so Tako Server uses the account's login shell.
                 let name = "shell-" + UUID().uuidString.prefix(8).lowercased()
-                let created = try await run(host, ["remote", "create"], as: Row.self, afterHost: [name])
+                let created = try await run(host, ["remote", "create"], as: Row.self, afterHost: [name],
+                                            width: surface.theme.graphemeWidthMethod)
                 guard epoch(host) == generation, let i = groups.firstIndex(where: { $0.host == host }) else { return }
                 requests.removeValue(forKey: host)?.cancel()
                 groups[i].loading = false

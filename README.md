@@ -35,6 +35,9 @@ this Mac. **Forget Only** removes them and leaves the remote processes running.
 To end all Tako sessions for the account, choose **End Sessions…** and check
 the host and session count before confirming.
 
+If another client has a session, you can watch it live or take it over. A pane
+that lost its connection comes back with the output it has missed.
+
 The [Tako Remote guide](docs/remote-sessions.md) covers the unified `tako`
 command, Linux and Mac hosts, SSH transport, session persistence and benchmarks.
 Tako uses [TakoCore 0.4.0](https://github.com/alex09x/tako-core/releases/tag/v0.4.0).

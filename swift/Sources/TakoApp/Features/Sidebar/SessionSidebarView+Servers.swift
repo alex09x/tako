@@ -75,6 +75,9 @@ extension SessionSidebarView {
                     Button(item.isCollapsed ? "Expand" : "Collapse") { store.toggleRowCollapsed(item) }
                     Button("Rename Group…") { SidebarRenameEditor.shared.begin(item, in: targetWindow, store: store) }
                 } else if let row {
+                    ForEach(remote.joins(section.group, row), id: \.self) { join in
+                        Button(join.title) { remote.open(host, row: row, as: join, in: targetWindow) }
+                    }
                     Button("Rename…") { remote.edit(host, row, in: targetWindow) }
                 }
                 if store.rowCanReconnect(item, around: targetWindow, workspaceStore: workspaceStore) {

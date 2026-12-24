@@ -25,6 +25,9 @@ pub fn pane_report(result: &Value) -> String {
         let n = |k: &str| frame[k].as_f64().unwrap_or(0.0).round() as i64;
         line += &format!("  {}x{} at {},{}", n("width"), n("height"), n("x"), n("y"));
     }
+    if result["watching"].as_bool() == Some(true) {
+        line += "  watching";
+    }
     if result["shown"].as_bool() == Some(false) {
         line += "  [tab not shown]";
     }

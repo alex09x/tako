@@ -108,11 +108,14 @@ struct SessionClientExitRecoveryTests {
         defer { session.ended = true }
         surface.persistence = session
         surface.pwd = "/sensitive"
-        surface.isSecureInputMode = true
         let snapshots = SessionSnapshotStore(directory: root.appendingPathComponent("snapshots"))
-        SessionSnapshotSaver(store: snapshots).save([surface], settings: .init(enabled: true, limit: 4096, secureInput: true))
-        guard case .record(let saved) = records.read(surface.id) else { Issue.record("record missing"); return }
-        #expect(saved.workingDirectory == "/safe")
+        // Tako as a whole is in secure input, the pane is, and neither.
+        for (tako, own, directory) in [(true, false, "/safe"), (false, true, "/safe"), (false, false, "/sensitive")] {
+            surface.isSecureInputMode = own
+            SessionSnapshotSaver(store: snapshots).save([surface], settings: .init(enabled: true, limit: 4096, secureInput: tako))
+            guard case .record(let saved) = records.read(surface.id) else { Issue.record("record missing"); return }
+            #expect(saved.workingDirectory == directory)
+        }
     }
 
     @Test func closingAnUnconnectedPlaceholderDoesNotEndItsSession() throws {

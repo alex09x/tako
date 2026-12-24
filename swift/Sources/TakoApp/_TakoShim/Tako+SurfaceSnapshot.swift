@@ -74,6 +74,12 @@ extension Tako.SurfaceView {
             onExit?(self)
         }
 
+        /// Nothing runs in the pane any more, so there is nothing to confirm.
+        func closeAfterExit() {
+            NotificationCenter.default.post(name: Tako.Notification.takoCloseSurface, object: self,
+                                            userInfo: ["process_alive": false])
+        }
+
         func afterPendingOutput(_ work: @escaping () -> Void) {
             parserQueue.async(execute: work)
         }
@@ -169,6 +175,7 @@ extension Tako.SurfaceView {
             try container.encodeIfPresent(pluginCard, forKey: .pluginCard)
             try container.encodeIfPresent(localSessionName, forKey: .localSessionName)
             try container.encodeIfPresent(remoteSession, forKey: .remoteSession)
+            if watching { try container.encode(true, forKey: .watching) }
             if hadPersistentSession { try container.encode(true, forKey: .persistent) }
         }
 

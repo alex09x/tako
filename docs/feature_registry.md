@@ -104,6 +104,7 @@ does not rerun or recertify historical evidence.
 | Feature | User Action | Observable Result | Exact Test / Assertion | Verification Level | Required Gate | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Live Reattach** | Quit Tako -> Relaunch | Reattaches to same persistent shell session without restarting process | `tako-e2e: persist-live` (`relaunch shell pid == previous shell pid`) | E2E (Persistence) | `scripts/e2e-persist.sh` | PASS |
+| **Watch and Take Over** | Another terminal takes the session -> Return -> Watch -> Take Over | The pane shows the other client's work without sending keys, also after a relaunch, and takes the same shell back by its button or `takoctl pane takeover` | `tako-e2e: persist-session-watch` | E2E (Persistence) | `scripts/e2e-persist.sh` | PASS |
 | **Ended Session Restore** | Shell exits while closed -> Relaunch | Shows saved screen and starts fresh shell | `tako-e2e: persist-gone` | E2E (Persistence) | `scripts/e2e-persist.sh` | PASS |
 | **Close Persistent Tab** | `Cmd+W` -> Confirm | Displays confirmation modal; Cancel preserves session | `tako-e2e: persist-close-asks` (`button("Cancel") != nil`, shell stays alive) | E2E (Persistence) | `scripts/e2e-persist.sh` | PASS |
 | **Cancelled Quit** | `Cmd+Q` -> Cancel modal | Quit confirmation Cancel keeps session alive and terminal input working | `tako-e2e: persist-cancel` (`button("Cancel") != nil`, shell stays alive) | E2E (Persistence) | `scripts/e2e-persist.sh` | PASS |

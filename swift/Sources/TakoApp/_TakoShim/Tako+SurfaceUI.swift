@@ -90,6 +90,9 @@ extension Tako {
                         PaneDragHandle(surfaceView: surfaceView) { draggingPane = $0 }
                             .frame(height: 14)
                     }
+                    if surfaceView.watching {
+                        SessionWatchBar(surfaceView: surfaceView)
+                    }
                     SurfaceWrapper(surfaceView: surfaceView, isSplit: isSplit)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .opacity(surfaceView.pluginCard == nil ? 1 : 0)
@@ -102,13 +105,10 @@ extension Tako {
                 }
                 VStack(spacing: 4) {
                     BroadcastInputBannerView(paneId: surfaceView.id)
-                    InputOwnershipHeaderView(
-                        paneId: surfaceView.id,
-                        isSecureInput: SecureInput.shared.isSecure(for: surfaceView) || surfaceView.isSecureInput
-                    )
+                    InputOwnershipHeaderView(paneId: surfaceView.id)
                 }
                 if let searchState = surfaceView.searchState,
-                   !(SecureInput.shared.isSecure(for: surfaceView) || surfaceView.isSecureInput) {
+                   !SecureInput.shared.isSecure(for: surfaceView) {
                     HStack {
                         Spacer()
                         SurfaceSearchBar(surfaceView: surfaceView, searchState: searchState)

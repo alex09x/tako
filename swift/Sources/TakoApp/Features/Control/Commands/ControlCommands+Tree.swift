@@ -34,14 +34,13 @@ extension ControlCommands {
 
     /// Windows, their tabs, and the panes in each. What the shell reported
     /// and nothing guessed: `cwd` is the last OSC 7 directory; `pid` and
-    /// `tty` are the pane's own process, and null when that process is the
-    /// client of a persistent session rather than the shell.
+    /// `tty` are the process in front and its terminal. They are null while
+    /// Tako does not know the shell of a session, as on another computer.
     static func tree(_ panes: [Pane], active: UUID?) -> [String: JSON] {
         var windows: [(id: String, tabs: [(id: String, panes: [JSON])])] = []
         var tabInfo: [String: [String: JSON]] = [:]
         for pane in panes {
             let surface = pane.surface
-            let persistent = surface.persistence != nil
             var node: [String: JSON] = [
                 "id": .string(surface.id.uuidString.lowercased()),
                 "title": .string(surface.title),
@@ -50,7 +49,7 @@ extension ControlCommands {
                 "status": .string(surface.crab.paneStatus.rawValue),
                 "unread": .bool(surface.crab.unread),
                 "alternateScreen": .bool(surface.isAlternateScreen),
-                "persistentSession": .bool(persistent),
+                "persistentSession": .bool(surface.showsSession),
                 "exited": .bool(surface.processExited),
             ]
             if let text = surface.crab.statusText {

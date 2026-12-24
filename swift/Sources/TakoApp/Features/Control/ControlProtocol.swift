@@ -110,6 +110,9 @@ struct ControlRequest: Equatable {
     let from: UUID?
     /// The client's name (e.g. "takoctl", "agent-123"), as it says; only for the activity log.
     var client: String?
+    /// The process that has connected, as the system knows it. Set by the
+    /// server.
+    var clientPID: pid_t?
     /// Whether the client has gone -- closed its end -- so work that waits
     /// for something (`wait`) can stop. Set by the server.
     var clientGone: @Sendable () -> Bool = { false }

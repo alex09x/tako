@@ -13,10 +13,12 @@ import AppKit
 extension ControlCommands {
     /// `takoctl pane`: a pane's canvas state, what the pane header's buttons
     /// change -- `state`, `float`, `dock`, `maximize`, `unmaximize`,
-    /// `minimize`, `restore`, `set STATE` -- and `move` to a window of its own.
+    /// `minimize`, `restore`, `set STATE` -- `takeover` of the session that the
+    /// pane watches or has lost, and `move` to a window of its own.
     static func paneCommand(_ request: ControlRequest, all: [Pane]) throws -> [String: JSON] {
         let action = request.args["action"]?.string ?? "state"
         let surface = try target(request, all)
+        if action == "grid" { return try paneGrid(surface, request) }
         recordActivity(for: request, on: surface.id, action: "pane \(action)")
         let select = request.args["select"] != .bool(false)
         switch action {
@@ -40,6 +42,11 @@ extension ControlCommands {
         case "frame":
             guard let frame = try requestedFrame(request.args) else { return try ControlPaneState.describe(surface) }
             return try ControlPaneState.setFrame(surface, to: frame)
+        case "takeover":
+            guard SessionJoin.takeOver(surface) else {
+                throw ControlError(.invalid, "the pane has no session to take over")
+            }
+            return try ControlPaneState.describe(surface)
         case "move" where request.args["into"] != nil:
             return try moveIntoTab(surface, request, all: all, select: select)
         case "move":
@@ -48,7 +55,7 @@ extension ControlCommands {
             }
             return try moveToNewWindow(surface, args: request.args)
         default:
-            throw ControlError(.invalid, "unknown pane action \"\(action)\"; use state, set, float, dock, maximize, unmaximize, minimize, restore, frame or move")
+            throw ControlError(.invalid, "unknown pane action \"\(action)\"; use state, set, float, dock, maximize, unmaximize, minimize, restore, frame, takeover or move")
         }
     }
 

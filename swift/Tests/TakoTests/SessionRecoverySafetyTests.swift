@@ -33,6 +33,7 @@ struct SessionRecoverySafetyTests {
         let session = SurfaceSession(runtime: root.appendingPathComponent("unused"), namespace: ns, name: name,
                                      owner: try SessionOwnerLock(namespace: ns, name: name), records: records, record: record)
         one.persistence = session
+        #expect(one.showsSession && one.shellProcessID == nil, "nobody has asked for its shell yet")
         defer {
             session.ended = true
             Tako.CustomTabGroup.close(firstWindow); Tako.CustomTabGroup.close(secondWindow)
@@ -48,9 +49,16 @@ struct SessionRecoverySafetyTests {
         cleared.windowTabIdentifiers = nil
         try records.write(cleared)
         session.record = cleared
+        one.pwd = "/open"
+        _ = LayoutRecorder.capture(controllers: [first, second])
+        // A directory from the time of secure input is not written down.
+        one.isSecureInputMode = true
+        defer { one.isSecureInputMode = false }
+        one.pwd = "/sensitive"
         _ = LayoutRecorder.capture(controllers: [first, second])
         guard case .record(let saved) = records.read(one.id) else { Issue.record("record disappeared"); return }
         #expect(saved.windowTabIdentifiers == [firstWindow.stableTabIdentifier, secondWindow.stableTabIdentifier])
+        #expect(saved.workingDirectory == "/open")
     }
 
     @Test func normalQuitKeepsWorkspaceTabAssociation() {

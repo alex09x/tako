@@ -20,9 +20,9 @@ Windows, tabs, splits, Quick Terminal and explicit commands use the bundled
 TRP client over a private Unix socket. An older persistent pane can reattach
 to its existing runtime. A standalone pane without a persistent session
 opens a new server shell in the saved directory. Existing TRP clients
-attach directly. Ctrl+backslash detaches
-a client. Choose **+ → Resume Local Session…** to reconnect. Use `exit` in
-the shell to end it.
+attach directly. A pane that you close leaves its session running. Choose
+**+ → Resume Local Session…** to get it back. Use `exit` in the shell to end
+it. The program in a pane gets every key, Ctrl+backslash included.
 
 Brokers advertising `layout.v1` persist their layout in ~/.tako-layout/layout.json.
 Use `tako --json server layout get` locally or `tako --json remote layout HOST get`
@@ -36,18 +36,52 @@ this Mac has no panes open for that host. Starting with Tako 0.3.0, the saved
 tabs join the window where you connected. Your existing tabs stay in place.
 Windows you opened separately still reopen separately when you relaunch Tako.
 **Restore Server Layout** in the
-server menu retries the import. An existing writer keeps
-its PTY. Detach there and press Return in the waiting pane to reconnect.
+server menu retries the import. If another client has a session of the
+layout, its pane says so, and Return offers to watch it or to take it over.
 The server checks revisions on writes. A client with an older copy keeps
 its local changes separate until the newer layout is restored.
+
+## One writer, many viewers
+
+One client at a time types into a session. When you open a session that
+another client has, Tako asks what to do. **Watch** shows the session in the
+pane, with its colors and scrollback, and nothing you type there reaches it.
+**Take Over** disconnects the other client and gives you the keyboard. The
+other pane keeps its last picture, and Return there offers the same choice.
+
+A pane that watches says **Watching** above the terminal, with a **Take Over**
+button beside it. It keeps the grid of the session, which is the size that the
+writing client has. In a smaller pane the text gets smaller, and in a larger
+one it has a margin. A program that you only watch can neither read nor change
+your clipboard.
+
+From the command line use `tako session view NAME` to watch and
+`tako session attach NAME --takeover` to take a session over. A terminal other
+than Tako is asked to take the size of the session. If it does not, the command
+says which size it needs. In Tako, `takoctl pane takeover` takes the session
+over for a pane that watches it or has lost it to another client.
+
+Sessions that were started by Tako 0.3 or older cannot be watched or taken
+over. Detach them in the other client first. After an update of Tako this
+applies to the sessions from before the update, until you start them anew.
 
 ## Remote panes on relaunch
 
 The desktop journal keeps the host, port, session name, PID and creation time
 alongside each remote pane's UUID. The workspace, split tree, canvas geometry,
 focus and minimize shelf use the same records as local panes. Only a saved host
-can reconnect automatically. A missing, busy or replaced session stays offline.
-Press Return in the pane to retry. A clean shell exit closes its client.
+can reconnect automatically. While the server does not answer, Tako keeps
+trying. Return in the pane tries at once. A session that another client has,
+or that is no longer there, waits for Return too. A clean shell exit closes
+its client.
+
+When a connection breaks, the client comes back by itself and shows the output
+it has missed. It gives up after about half a minute, and Return reconnects. A
+pane that was watching comes back watching. A connection that only goes silent
+is noticed after about 15 seconds, and what you type until then does not reach
+the program. A host with an older Tako Server can take your own lost connection
+for another client until it notices the break. After an update of its tools the
+session is free again.
 
 In Settings → Interface → Sidebar, choose a remote server icon. The config key
 is `sidebar-server-icon`. Choices are `rack` (default), `terminal`, `cloud`,
@@ -64,10 +98,11 @@ is `sidebar-server-icon`. Choices are `rack` (default), `terminal`, `cloud`,
   many independently numbered streams. The broker must never share a user
   namespace with the GUI's persistent panes or a different machine.
 - One existing tako-session daemon per shell owns the PTY and terminal state.
-  The broker discovers live sockets and bridges protocol 3. The broker can
-  restart independently of the terminals. Do not change the frozen runtime
-  protocol. The adapter, broker, wire specification and both SDKs live
-  in tako-core. The app consumes the Rust client and Swift package.
+  The broker discovers live sockets. It speaks protocol 4 with them, and
+  protocol 3 with the runtimes of older versions, which stays frozen. The
+  broker can restart independently of the terminals. The adapter, broker,
+  wire specification and both SDKs live in tako-core. The app consumes the
+  Rust client and Swift package.
 - The SSH account is the trust boundary. Someone who can launch an arbitrary
   process here already has shell access. Never expose the broker to untrusted
   web plugins. Validate session names, command arrays and frame lengths. Keep
@@ -115,6 +150,7 @@ tako remote status build-mac
 tako remote create build-mac compile --cwd /Users/me/project -- /bin/sh
 tako remote list build-mac
 tako remote attach build-mac compile --reconnect
+tako remote view build-mac compile
 tako remote snapshot build-mac compile
 tako remote run build-mac review --cwd /Users/me/project -- codex
 tako remote close build-mac review
@@ -131,16 +167,19 @@ An interrupted connection does not retry the command or retain an exit
 receipt. A PTY has terminal line discipline and combines stdout and stderr.
 Use `create` for detached, long-lived processes only.
 
-Type Ctrl+backslash by itself to detach. The command runs as the remote SSH
+Type Ctrl+backslash by itself to detach from a session that you have attached
+to in a shell. With `--no-detach-key` the program gets that key, too.
+The command runs as the remote SSH
 account, with its own tools and sign-in state. Install checks the target OS
 and architecture, verifies the pinned runtime and upload digests and refuses
 existing files in ~/.local/bin. A manual install accepts two additional
 paths to the matching unmodified server and session binaries from the release.
 
 On either host use `tako session create NAME`, `tako session list`,
-`tako session attach NAME`, `tako session snapshot NAME` and
-`tako session close NAME`. On a host with a separate Tako.app launcher,
-`~/.local/bin/tako` selects the installed standalone CLI explicitly.
+`tako session attach NAME`, `tako session view NAME`,
+`tako session snapshot NAME` and `tako session close NAME`. On a host with a
+separate Tako.app launcher, `~/.local/bin/tako` selects the installed
+standalone CLI explicitly.
 Use `tako server start|status|stop` for the local broker. A request starts
 the broker if it is down. Stopping it disconnects clients but leaves shells
 alive. A snapshot is plain text, limited to 174762 UTF-8 bytes.
@@ -177,8 +216,9 @@ The SSH Manager plugin still offers an ordinary SSH terminal through
 native menu. After each refresh the sidebar waits three
 seconds before querying again, or fifteen seconds after a failure. Use the
 server menu to refresh immediately. Plus starts the account's default shell.
-Click a row to attach or return to the open tab. If another client holds the
-session, detach there first. The pencil changes the label on this Mac only.
+Click a row to attach or return to the open tab. If another client has the
+session, Tako asks whether to watch it or to take it over. The pencil changes
+the label on this Mac only.
 Connected rows show the local opening time. Other rows show creation time.
 The sidebar uses
 non-interactive SSH and requires an already trusted host and working keys.
@@ -209,7 +249,10 @@ final END frame returns one exit-status byte to the original client.
 The CLI opens one TRP connection per invocation. A single connection supports
 multiple streams. Detach by ending a stream. Reconnect verifies PID and
 creation time on the same runtime socket before initializing a new stream.
-No input is replayed. Use a snapshot for concurrent viewing.
+Client and server agree on extensions in hello. With `attach.resume` a client
+continues at the byte where its connection broke. `session.view` adds viewers,
+and `attach.takeover` hands the keyboard over. The client says how many typed
+bytes the program did not get. It types them again only with `--resend`.
 
 The per-session host process parses terminal output into a screen and
 scrollback while detached. On attach it serializes its terminal state as VT
@@ -255,9 +298,8 @@ The broker writes both labels together and forwards a combined event to
 the attached client. The local client alone chooses the destination pane.
 The hook never grants permission or sends an answer. Notifications and
 detail text are transient. Reconnecting recovers the last status and progress.
-Interactive approval forwarding, remote plugin execution, continuous passive
-viewing, automatic service registration and adoption of existing app panes
-remain future work.
+Interactive approval forwarding, remote plugin execution, automatic service
+registration and adoption of existing app panes remain future work.
 
 ## Optional login services
 

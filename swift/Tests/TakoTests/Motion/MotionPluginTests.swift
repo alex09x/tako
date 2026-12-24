@@ -10,8 +10,14 @@ import Testing
 
 extension MotionCensusTests {
     static let pluginSites: [Site] = [
-        Site(file: "RemoteSessionLifecycle.swift", code: "Task.sleep(for: .milliseconds(20))",
-             what: "wait for the SSH client exit status before deciding whether to reconnect", coveredBy: [notMotion]),
+        Site(file: "SurfaceView+SessionClient.swift", code: "Task.sleep(for: .milliseconds(5))",
+             what: "wait for the exit status of a session's client before deciding whether to reconnect",
+             coveredBy: ["theEndOfATerminalIsNotYetTheEndOfTheClient"]),
+        Site(file: "LocalSessionPane.swift", code: "Task.sleep(for: .milliseconds(500))",
+             what: "ask again whether another client has the session",
+             coveredBy: ["theServerMayStillCountTheClientThatHasGone"]),
+        Site(file: "LocalSessionShells.swift", code: "Task.sleep(for: pause)",
+             what: "ask the server for the shells of new panes", coveredBy: ["panesThatStartTogetherShareALook"]),
         Site(file: "RemoteSessions.swift", code: "Task.sleep(for: interval(next))",
              what: "poll the SSH session list until the user hides the host",
              coveredBy: ["refreshTracksChangesAndHideStopsRequests"]),

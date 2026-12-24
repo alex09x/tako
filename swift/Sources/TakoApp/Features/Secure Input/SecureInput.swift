@@ -43,7 +43,7 @@ class SecureInput: ObservableObject {
     }
 
     // The scoped objects and whether they're currently in focus.
-    private var scoped: [ObjectIdentifier: Bool] = [:]
+    private(set) var scoped: [ObjectIdentifier: Bool] = [:]
 
     // This is set to true when we've successfully called EnableSecureInput.
     @Published private(set) var enabled: Bool = false

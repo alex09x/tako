@@ -80,6 +80,7 @@ enum ControlPaneState {
             "rect": rect(pane.rect),
             "zOrder": .number(Double(pane.zOrder)),
             "shown": .bool(controller.isShownTab),
+            "watching": .bool(surface.watching),
         ]
         if mode == .minimized {
             result["restoresTo"] = .string(presentation.restoresMaximized ? "maximized" : name(grid ? .tiled : .floating))

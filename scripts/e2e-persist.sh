@@ -25,7 +25,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/e2e/persist-case.sh
 
-[ $# -gt 0 ] || set -- persist-live persist-gone persist-close persist-cancel persist-close-asks persist-close-quit persist-second-owner persist-reflow
+[ $# -gt 0 ] || set -- persist-live persist-session-watch persist-gone persist-close persist-cancel persist-close-asks persist-close-quit persist-second-owner persist-reflow
 # Every case reseals the app under a bundle id of its own, so macOS sees a
 # new app each time; launched from an external volume (the test Mac builds
 # on one) it asked anew on every case for access to that volume. The app is
@@ -83,7 +83,7 @@ run_one() {
         local results=("${PIPESTATUS[@]}")
         status=${results[0]}
         if [ "$status" -eq 0 ] && [ "${results[1]}" -ne 0 ]; then status=${results[1]}; fi
-        if [ "$status" -eq 0 ] && [ "$scenario" = persist-live ] && [ -S "$sessions/broker/broker.sock" ]; then
+        if [ "$status" -eq 0 ] && [ -S "$sessions/broker/broker.sock" ]; then
             TAKO_SERVER_DIR="$sessions/broker" "$APP/Contents/MacOS/takoctl" server stop || status=1
         fi
     fi

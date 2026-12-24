@@ -61,6 +61,7 @@ enum Key {
     static let u: CGKeyCode = 32
     static let q: CGKeyCode = 12
     static let comma: CGKeyCode = 43
+    static let backslash: CGKeyCode = 42
     static let slash: CGKeyCode = 44
     static let grave: CGKeyCode = 50
     static let leftBracket: CGKeyCode = 33

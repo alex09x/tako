@@ -13,9 +13,25 @@ import TakoRemote
 extension RemoteSessions {
     final class Connection {
         weak var pane: Tako.SurfaceView?
+        /// The pane has no client, and the next list of the server decides.
         var pendingRestore = false
+        /// The user wants the session this moment.
+        var asked = false
+        /// The user is being asked what to do.
+        var asking = false
+        /// The last client has ended at once.
+        var failed = false
+        /// Why the pane still waits, as it was told.
+        var said: String?
         let opened = Date()
         init(_ pane: Tako.SurfaceView) { self.pane = pane }
+
+        func wait(asked: Bool = false, failed: Bool = false) {
+            pendingRestore = true
+            self.asked = asked
+            self.failed = failed
+            said = nil
+        }
     }
 
     func key(_ host: Host, _ row: Row) -> String {
@@ -24,7 +40,7 @@ extension RemoteSessions {
 
     func connection(_ host: Host, _ row: Row) -> Connection? {
         guard !paused.contains(host), let link = bindings[key(host, row)], let pane = link.pane,
-              !link.pendingRestore, pane.sessionRetry == nil, pane.window != nil, !pane.processExited else { return nil }
+              !link.pendingRestore, pane.sessionRetry == nil, pane.openWindow != nil, !pane.processExited else { return nil }
         return link
     }
 
@@ -37,9 +53,7 @@ extension RemoteSessions {
         var windows: [ObjectIdentifier: NSWindow] = [:]
         for (identity, link) in bindings {
             guard let host = (groups.map(\.host) + Array(paused)).first(where: { identity.hasPrefix($0.id + "/") }),
-                  let pane = link.pane,
-                  let win = pane.window ?? BaseTerminalController.owningController(for: pane)?.window,
-                  !Tako.CustomTabGroup.isClosed(win) else { continue }
+                  let pane = link.pane, let win = pane.openWindow else { continue }
             owners[pane.id] = host
             windows[ObjectIdentifier(win)] = win
         }
@@ -64,7 +78,7 @@ extension RemoteSessions {
         objectWillChange.send()
         defaults?.set(name.isEmpty ? nil : String(name.prefix(100)), forKey: "RemoteName/" + key(host, row))
         if let pane = connection(host, row)?.pane {
-            if let win = pane.window, Tako.surfaces(in: win).count > 1 {
+            if let win = pane.openWindow, Tako.surfaces(in: win).count > 1 {
                 PaneTitleStore.shared.setTitle(String(name.prefix(100)), for: pane.id)
             } else { try? ControlLayout.title(pane, label(host, row)) }
         }
@@ -81,30 +95,49 @@ extension RemoteSessions {
         }
     }
 
-    func attach(_ host: Host, _ row: Row, beside surface: Tako.SurfaceView, in window: NSWindow) {
+    func attach(_ host: Host, _ row: Row, as join: SessionJoin = .attach, beside surface: Tako.SurfaceView,
+                in window: NSWindow) {
         guard !paused.contains(host) else { return }
-        if let pane = connection(host, row)?.pane, let target = pane.window {
+        if let link = bindings[key(host, row)], let pane = link.pane, let target = pane.openWindow {
             if let workspace = WorkspaceStore.shared.workspace(forTab: target.stableTabIdentifier) {
                 _ = WorkspaceStore.shared.switchWorkspace(to: workspace.id)
             }
             Tako.CustomTabGroup.group(for: target).select(target)
             target.makeKeyAndOrderFront(nil)
             ControlLayout.focus(pane)
-            return
-        }
-        guard row.clients == 0 else {
-            Task {
-                await TerminalDialogView.alert(in: window, title: "Session in use",
-                    message: "Detach \(label(host, row)) in the other client first, then click here to reconnect.",
-                    theme: nil)
+            if connection(host, row) != nil {
+                if join == .takeOver && pane.watching { takeOver(pane) }
+            } else if !link.asking {
+                // The pane has lost its client, and gets the next one.
+                let identity = RemotePaneIdentity(host: host, row: row)
+                if join == .attach { restore(identity, in: pane, asked: true) } else { start(join, in: pane, to: identity, on: host) }
             }
             return
         }
-        guard let cli = tool() else { return }
-        let argv = [cli, "--share-ssh"] + host.prefix + ["remote", "attach", host.address, row.name, "--reconnect"]
+        func ended() async {
+            await TerminalDialogView.alert(in: window, title: "Remote Session",
+                                           message: "\(label(host, row)) has ended.", theme: nil)
+        }
+        guard row.exit == nil else {
+            Task { await ended() }
+            return
+        }
+        guard join != .attach || row.clients == 0 else {
+            Task {
+                guard let answer = await SessionJoin.ask(about: row, named: label(host, row), in: window),
+                      surface.window === window, !paused.contains(host) else { return }
+                guard current(RemotePaneIdentity(host: host, row: row)) != nil else { return await ended() }
+                attach(host, row, as: answer, beside: surface, in: window)
+            }
+            return
+        }
+        // Every server tells what the mark needs.
+        guard let cli = tool(), let mark = SessionMark(row) else { return }
+        let argv = join.remote(row.name, on: host, cli: cli, only: mark)
         do {
             let pane = try ControlLayout.newTab(beside: surface, args: ["argv": .array(argv.map(JSON.string))])
             bind(pane, to: row, on: host)
+            pane.watching = join == .watch
             try ControlLayout.title(pane, label(host, row))
         } catch {
             Task { await TerminalDialogView.alert(in: window, title: "Remote Session",

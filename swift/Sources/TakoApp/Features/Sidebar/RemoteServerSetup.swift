@@ -132,11 +132,7 @@ extension RemoteSessions {
         remember(host)
         observe(host)
         let hasPanes = bindings.values.contains { link in
-            guard let pane = link.pane, pane.remoteSession?.host == host,
-                  let window = pane.window ?? BaseTerminalController.owningController(for: pane)?.window else {
-                return false
-            }
-            return !Tako.CustomTabGroup.isClosed(window)
+            link.pane.map { $0.remoteSession?.host == host && $0.openWindow != nil } ?? false
         }
         guard !hasPanes else { return }
         // A fresh or older broker can legitimately have no layout.
@@ -173,8 +169,11 @@ extension RemoteSessions {
         let error: Failure?
     }
 
+    /// `width` is how the panes place characters that are made of several. A
+    /// session that is made here does the same.
     func run<T: Decodable>(_ host: Host, _ args: [String], as: T.Type, timeout: Int = 20,
-                           afterHost: [String] = [], input: Data? = nil) async throws -> T {
+                           afterHost: [String] = [], input: Data? = nil,
+                           width: FfiGraphemeWidthMethod = .unicode) async throws -> T {
         guard let cli = tool() else { throw PanelSnapshot.Failure(message: "Missing bundled takoctl.") }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: cli)
@@ -182,6 +181,7 @@ extension RemoteSessions {
         var env = ProcessInfo.processInfo.environment
         env["TAKO_REMOTE_PORT"] = host.port.isEmpty ? nil : host.port
         env["TAKO_REMOTE_BATCH"] = "1"
+        env[TakoPTYEnvironment.graphemeWidth] = width == .legacy ? "legacy" : nil
         process.environment = env
         var handle: FileHandle?
         defer { try? handle?.close() }

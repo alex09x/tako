@@ -145,7 +145,6 @@ final class TerminalLeader: ObservableObject {
     func handle(_ event: NSEvent, in window: NSWindow) -> Bool {
         guard window.isKeyWindow, let pane = window.firstResponder as? Tako.SurfaceView,
               let controller = window.windowController as? BaseTerminalController,
-              !pane.isSecureInput, !SecureInput.shared.isSecure(for: pane),
               !controller.commandPaletteIsShowing, !controller.paneOverviewIsShowing,
               !controller.findAllIsShowing, !controller.notificationCenterIsShowing else {
             cancel()
@@ -165,6 +164,11 @@ final class TerminalLeader: ObservableObject {
                let key = Key(shortcut), key == Key(event: event) || key == Key(keyCode: event.keyCode, modifiers: mods) {
                 trigger = KeybindRegistry.format(shortcut: shortcut)
             } else { trigger = nil }
+        }
+        // The terminal is asked whether this is a password, so not for every key.
+        if trigger != nil || prefix != nil, SecureInput.shared.isSecure(for: pane) {
+            cancel()
+            return false
         }
         if let trigger {
             if event.type == .keyDown && event.isARepeat { return true }

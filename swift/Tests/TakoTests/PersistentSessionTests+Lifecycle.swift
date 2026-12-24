@@ -90,6 +90,18 @@ struct SessionShellTests {
         #expect(SessionShell.runningCommand(ofShell: pty.child) == "sleep 30")
     }
 
+    /// A subshell has the arguments of the shell, and so has every command for
+    /// a moment before it is started.
+    @Test func aCopyOfTheShellIsNoCommand() throws {
+        let pty = try #require(PTY(cols: 80, rows: 24, workingDirectory: nil, program: ["/bin/sh", "-i"]))
+        defer { pty.terminate() }
+        pty.write(Array("(read x)\r".utf8))
+        let front = { SessionShell.terminal(ofShell: pty.child)?.foregroundPID }
+        #expect(waitUntil(timeout: 10) { front().map { $0 != Int(pty.child) } == true })
+        #expect(front().flatMap { SessionShell.commandLine(ofProcess: pid_t($0)) } == "/bin/sh -i")
+        #expect(SessionShell.runningCommand(ofShell: pty.child) == nil)
+    }
+
     @Test func argumentsAreQuotedAsTheShellWouldNeed() throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")

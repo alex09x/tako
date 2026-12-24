@@ -12,7 +12,8 @@ import TakoRemote
 extension RemoteSessions {
     func connectionLabel(_ group: Group, _ row: Row) -> String {
         if group.failure != nil { return "Offline" }
-        if connection(group.host, row) != nil { return "Connected" }
+        if let pane = connection(group.host, row)?.pane { return pane.watching ? "Watching" : "Connected" }
+        if row.exit != nil { return "Ended" }
         return row.clients > 0 ? "In use" : "Available"
     }
 
@@ -27,32 +28,34 @@ extension RemoteSessions {
         }
     }
 
+    /// What the menu of a session offers besides a click on it.
+    func joins(_ group: Group, _ row: Row) -> [SessionJoin] {
+        if let pane = connection(group.host, row)?.pane { return pane.watching ? [.takeOver] : [] }
+        guard group.failure == nil, row.sessionId != nil, row.exit == nil else { return [] }
+        return row.clients > 0 ? [.watch, .takeOver] : [.watch]
+    }
+
+    func bind(_ pane: Tako.SurfaceView, to row: Row, on host: Host) {
+        bind(pane, to: RemotePaneIdentity(host: host, row: row), on: host)
+    }
+
     /// Only an interactive remote attachment owns its tab. Ordinary run
     /// commands keep the existing exit transcript behaviour.
-    func bind(_ pane: Tako.SurfaceView, to row: Row, on host: Host) {
+    func bind(_ pane: Tako.SurfaceView, to identity: RemotePaneIdentity, on host: Host) {
         bindings = bindings.filter { $0.value.pane != nil }
-        let identity = key(host, row)
-        pane.remoteSession = RemotePaneIdentity(host: host, row: row)
+        pane.remoteSession = identity
+        // It shows the commands of the session, not a program of its own.
+        pane.runProgram = nil
         let link = Connection(pane)
-        bindings[identity] = link
-        pane.onExit = { [weak self] ended in
+        bindings[identity.key] = link
+        pane.whenSessionClientEnds { [weak self] ended, end in
             guard let self, link.pane === ended else { return }
-            ended.onExit = nil
-            if let process = ended.pty, !process.alive, let saved = ended.remoteSession {
-                Task { @MainActor [weak self, weak ended] in
-                    for _ in 0..<30 where process.exitStatus == nil {
-                        try? await Task.sleep(for: .milliseconds(20))
-                    }
-                    guard let self, let ended, ended.pty === process, !self.paused.contains(host) else { return }
-                    if process.exitStatus != 0 {
-                        self.offline(saved, pane: ended, message: "Connection interrupted")
-                    } else {
-                        self.finished(ended, identity: identity, link: link, host: host)
-                    }
-                }
-                return
+            if end == .finished {
+                finished(ended, identity: identity.key, link: link, host: host)
+            } else if !paused.contains(host) {
+                ended.sessionClientLost(retry: nil)
+                restore(identity, in: ended, failed: end == .failed)
             }
-            self.finished(ended, identity: identity, link: link, host: host)
         }
     }
 

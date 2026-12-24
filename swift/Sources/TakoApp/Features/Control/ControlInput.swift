@@ -72,10 +72,14 @@ enum ControlInput {
 
     /// The pane's current process, live: input for a pane whose process
     /// ended, or that is waiting on its session, is refused rather than
-    /// dropped -- and never takes the keyboard's retry path.
+    /// dropped -- and never takes the keyboard's retry path. So is input for
+    /// a session that the pane only watches: it would not arrive.
     static func livePTY(_ surface: Tako.SurfaceView) throws -> PTY {
         guard let pty = surface.pty, pty.alive else {
             throw ControlError(.notFound, "the pane has no running process")
+        }
+        guard !surface.watching else {
+            throw ControlError(.invalid, "the pane only watches its session; `takoctl pane takeover` gives it the keyboard")
         }
         return pty
     }

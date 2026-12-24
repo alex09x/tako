@@ -19,7 +19,17 @@ import TakoCoreUI
 extension Tako {
     open class SurfaceView: TakoTerminalNSView, Identifiable, ObservableObject, Codable, TakoTerminalNSViewDelegate, SecureInputCheckable {
         var localSessionName: String?
+        /// The local session of the pane, as soon as somebody has looked at it.
+        /// It is not saved: after a relaunch the pane goes by the name.
+        var sessionMark: SessionMark?
+        /// The session of a program that this pane was opened for.
+        var taskSessionName: String?
+        /// The shell in the pane's session on this Mac, once Tako Server has
+        /// named it (LocalSessionShells.swift).
+        var sessionShellPID: pid_t?
         var remoteSession: RemotePaneIdentity?
+        /// The pane shows a session and does not type into it.
+        @Published var watching = false
         public var restoredID: String?
         @Published var pluginCard: PluginCard?
         public typealias ID = UUID
@@ -47,6 +57,9 @@ extension Tako {
         /// The persistent session this terminal's shell lives in, when
         /// session-persistence is on.
         var persistence: SurfaceSession?
+        /// Set while this terminal has the grid of a session that a process
+        /// in it only watches (Tako+SurfaceGrid.swift).
+        var gridKeeper: PaneGridKeeper?
 
         let parserQueue: DispatchQueue
         let ptyRedrawLock = NSLock()
@@ -194,13 +207,16 @@ extension Tako {
                 ?? app.map { Tako.resolvedWorkingDirectory($0.config) }
             if let card = baseConfig?.pluginCard { preparePluginCard(card, directory: inherited); return }
             localSessionName = baseConfig?.localSessionName
+            sessionMark = baseConfig?.sessionMark
             remoteSession = baseConfig?.remoteSession
+            watching = baseConfig?.sessionJoin == .watch
             setupCoreAndPty(workingDir: inherited, restoring: baseConfig?.restoredSnapshot,
                             restored: baseConfig?.isRestored ?? false,
                             hadPersistentSession: baseConfig?.hadPersistentSession ?? false,
                             allowsPersistence: baseConfig?.allowsSessionPersistence ?? true,
                             program: baseConfig?.program,
-                            programEnvironment: baseConfig?.environmentVariables ?? [:])
+                            programEnvironment: baseConfig?.environmentVariables ?? [:],
+                            join: baseConfig?.sessionJoin ?? .attach)
             if let initial = baseConfig?.initialInput, !initial.isEmpty {
                 write(initial)
             }
@@ -213,7 +229,7 @@ extension Tako {
 
         required public init?(coder: NSCoder) { nil }
 
-        public enum CodingKeys: String, CodingKey { case id, pwd, persistent, pluginCard, localSessionName, remoteSession }
+        public enum CodingKeys: String, CodingKey { case id, pwd, persistent, pluginCard, localSessionName, remoteSession, watching }
 
         public required convenience init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -225,6 +241,7 @@ extension Tako {
             base.localSessionName = try container.decodeIfPresent(String.self, forKey: .localSessionName)
             base.remoteSession = try container.decodeIfPresent(RemotePaneIdentity.self, forKey: .remoteSession)
             base.pluginCard = try container.decodeIfPresent(PluginCard.self, forKey: .pluginCard)
+            if (try? container.decode(Bool.self, forKey: .watching)) == true { base.sessionJoin = .watch }
             self.init(app, baseConfig: base, uuid: uuid)
             self.restoredID = savedID
         }

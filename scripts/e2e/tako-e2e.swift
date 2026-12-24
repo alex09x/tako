@@ -679,6 +679,9 @@ let scenarios: [Scenario] = [
         try d.run("exit")
         guard first == second else { throw Failure("a new shell after relaunch: \(first) then \(second)") }
     }),
+    ("persist-session-watch", "a session that another terminal takes over can be watched, also after a relaunch, and taken back", { d in
+        try runSessionWatchScenario(d)
+    }),
     ("persist-gone", "an unverifiable old session keeps its saved screen and lets the user open a new shell", { d in
         d.quit()
         let config = "session-persistence = true\nremote-control = on\n"
@@ -4135,7 +4138,7 @@ struct TakoE2E {
     let wanted = Set(args.dropFirst())
     // Scenarios that need a build with the session runtime run only when named,
     // from scripts/e2e-persist.sh: never as part of the default set.
-        let persistenceOnly: Set<String> = ["persist-live", "persist-gone", "persist-close", "persist-cancel", "persist-close-asks", "persist-close-quit", "persist-second-owner", "persist-reflow", "persist-workspaces", "persist-missing-layout", "persist-damaged-record", "persist-damaged-placeholder", "persist-lost-workspaces", "persist-workspace-archive", "persist-crash", "persist-screen-archive", "persist-layout-archive", "persist-legacy-upgrade", "persist-name-collision", "persist-agent-conversation", "persist-sidebar-workspace-move", "persist-partial-group", "persist-empty-workspace-group", "persist-task-workspace-group", "persist-intentional-windows", "persist-assign-selected", "persist-inactive-recovery-group", "persist-cross-window-workspace-move", "persist-legacy-window-choice", "persist-legacy-workspace-choice"]
+        let persistenceOnly: Set<String> = ["persist-live", "persist-session-watch", "persist-gone", "persist-close", "persist-cancel", "persist-close-asks", "persist-close-quit", "persist-second-owner", "persist-reflow", "persist-workspaces", "persist-missing-layout", "persist-damaged-record", "persist-damaged-placeholder", "persist-lost-workspaces", "persist-workspace-archive", "persist-crash", "persist-screen-archive", "persist-layout-archive", "persist-legacy-upgrade", "persist-name-collision", "persist-agent-conversation", "persist-sidebar-workspace-move", "persist-partial-group", "persist-empty-workspace-group", "persist-task-workspace-group", "persist-intentional-windows", "persist-assign-selected", "persist-inactive-recovery-group", "persist-cross-window-workspace-move", "persist-legacy-window-choice", "persist-legacy-workspace-choice"]
     let isolatedPersistence = persistenceOnly.union(["persist-sidebar-long-list", "persist-scoped-appearance"])
     let explicitOnly = isolatedPersistence.union(["kitty-icat", "app-selftest-keys", "app-selftest-input",
                                                   "app-selftest-scroll", "app-selftest-frame"])
@@ -4187,9 +4190,9 @@ struct TakoE2E {
             let historyBefore = Driver.ownerHistoryStamp()
             var failure: Error?
             do {
-                // persist-live owns both launches. An extra shell killed before
+                // These own all their launches. An extra shell killed before
                 // setup leaves a crash journal in the very profile under test.
-                if scenario.name != "persist-live" { try driver.launch() }
+                if !["persist-live", "persist-session-watch"].contains(scenario.name) { try driver.launch() }
                 try scenario.body(driver)
             } catch {
                 failure = error

@@ -102,9 +102,7 @@ extension Tako.OSSurfaceView {
 extension Tako.SurfaceView {
     /// Whether this pane is currently in password/secure mode (e.g. no echo on PTY or explicit secure entry) (C8).
     public var isSecureInput: Bool {
-        if _explicitSecureInput { return true }
-        if let pty = currentProcess, pty.isPasswordMode { return true }
-        return false
+        _explicitSecureInput || asksForPassword
     }
 
     /// Pane-scoped secure input mode toggle. When set to true, registers the pane in SecureInput.shared.
@@ -114,6 +112,14 @@ extension Tako.SurfaceView {
             _explicitSecureInput = newValue
             SecureInput.shared.setScoped(self, isSecure: newValue, focused: window?.firstResponder === self)
         }
+    }
+
+    /// Tells macOS whether the pane has the keyboard, if it was put into secure
+    /// input. For a password prompt nothing is left there: nobody would take
+    /// it back when the prompt is over.
+    func secureInputFocus(_ focused: Bool) {
+        guard _explicitSecureInput else { return }
+        SecureInput.shared.setScoped(self, isSecure: true, focused: focused)
     }
 
     public var visibleText: String {

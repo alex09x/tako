@@ -214,7 +214,7 @@ PY
             export TAKO_TEST_OLD_ZMX
             # All isolated persistence scenarios in the driver registry,
             # including the newer recovery, grouping and appearance cases.
-            persist=(persist-live persist-gone persist-close persist-cancel
+            persist=(persist-live persist-session-watch persist-gone persist-close persist-cancel
                 persist-close-asks persist-close-quit persist-second-owner persist-reflow
                 persist-workspaces persist-missing-layout persist-damaged-record
                 persist-damaged-placeholder persist-lost-workspaces persist-workspace-archive
