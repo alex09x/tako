@@ -363,6 +363,9 @@ fn render_dispatches_status_tab_and_restored_commands() {
     });
     let run_out = render("run", &cmd_val);
     assert!(run_out.contains("cargo build"));
+    // and without --wait, which answers with the new pane
+    let pane = json!({"id": "a1b2", "state": "maximized"});
+    assert_eq!(render("run", &pane), "a1b2\n");
 
     // wait
     let wait_out = render("wait", &cmd_val);

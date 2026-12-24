@@ -127,7 +127,8 @@ pub fn render(cmd: &str, result: &Value) -> String {
             format!("{}\n", result["id"].as_str().unwrap_or(""))
         }
         "close" => format!("{}\n", result["state"].as_str().unwrap_or("")),
-        "run" if result.get("state").is_none() => {
+        // Without --wait: the new pane, whose state is no state of a command.
+        "run" if result.get("command").is_none() && result.get("process").is_none() => {
             format!("{}\n", result["id"].as_str().unwrap_or(""))
         }
         "last" | "wait" | "run" => command_report(result),
