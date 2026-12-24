@@ -230,3 +230,12 @@ fn a_tree_reads_as_an_outline() {
         "window w1\n  tab t1\n    *p1  /src  zsh\n     p2  -  \n"
     );
 }
+
+#[test]
+fn the_version_is_a_whole_line() {
+    let result = json!({"app": "Tako", "version": "0.4.0", "build": "963", "protocol": 1});
+    assert_eq!(
+        render("version", &result),
+        "Tako 0.4.0 (build 963), protocol 1\n"
+    );
+}

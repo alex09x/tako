@@ -51,7 +51,7 @@ pub fn render(cmd: &str, result: &Value) -> String {
             .collect(),
         "theme" => theme::report(result),
         "version" => format!(
-            "{} {} (build {}), protocol {}",
+            "{} {} (build {}), protocol {}\n",
             result["app"].as_str().unwrap_or("Tako"),
             result["version"].as_str().unwrap_or("?"),
             result["build"].as_str().unwrap_or("?"),
