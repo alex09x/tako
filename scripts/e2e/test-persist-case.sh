@@ -81,6 +81,38 @@ check "a clean pass removes namespace, profile and evidence" \
 check "a clean pass forgets its saved windows" "$(cat "$FORGOT")" "forgot $bundle"
 check "a clean pass prints its census receipts" "$(grep -c '^census ' "$tmp/c$n.out")" 3
 
+# What macOS keeps for an identifier goes with a case. What cannot be removed
+# fails it. rm-keeps-caches refuses one directory and removes the rest.
+cat > "$tmp/rm-keeps-caches" <<'SH'
+#!/bin/bash
+case "$*" in */Caches/*) echo "rm: refused (stand-in)" >&2; exit 1 ;; esac
+exec rm "$@"
+SH
+chmod +x "$tmp/rm-keeps-caches"
+kinds=(Caches HTTPStorages WebKit)
+keeps() { # LIBRARY BUNDLE: as macOS does
+    local kind
+    mkdir -p "$1/Preferences" "$1/Application Support/$2"; touch "$1/Preferences/$2.plist"
+    for kind in "${kinds[@]}"; do mkdir -p "$1/$kind/$2"; done
+}
+left() { ls -d "$1"/{Preferences/"$2".plist,Caches/"$2",HTTPStorages/"$2",WebKit/"$2"} 2>/dev/null | sed "s|^$1/||; s|/.*||" | tr '\n' ' '; }
+e2e_run() {
+    n=$((n + 1))
+    bundle="com.tako-core.terminal.e2e-persist-$n"; library="$tmp/c$n/Library"
+    sessions="$tmp/c$n/sessions"; support="$library/Application Support/$bundle"; evidence="$tmp/c$n/evidence"
+    mkdir -p "$sessions/.tako-sessions/main"
+    keeps "$library" "$bundle"; keeps "$library" com.tako-core.terminal
+    s=0; persist_finish 0 "$sessions" "$support" "$bundle" "/x/Tako.app/Contents/MacOS/Tako" "$evidence" > "$tmp/c$n.out" 2> "$tmp/c$n.err" || s=$?
+}
+PERSIST_DEFAULTS=true e2e_run
+check "a case whose settings and web data are gone passes" "$s:$(left "$library" "$bundle"):$([ -e "$evidence" ] && echo kept || echo gone)" "0::gone"
+check "those of Tako itself stay" "$(left "$library" com.tako-core.terminal)" "Caches HTTPStorages Preferences WebKit "
+PERSIST_DEFAULTS=true PERSIST_RM="$tmp/rm-keeps-caches" e2e_run
+check "one that cannot be removed fails the case and stays named" "$s:$(left "$library" "$bundle"):$(problem "could not be removed: Caches/$bundle")" "7:Caches :1"
+check "its evidence is kept" "$(grep -c refused "$evidence/rm.err")" 1
+PERSIST_DEFAULTS=true persist_leftovers "$library/Application Support/com.tako-core.terminal" com.tako-core.terminal
+check "an identifier of no case is not touched" "$(left "$library" com.tako-core.terminal)" "Caches HTTPStorages Preferences WebKit "
+
 case_run 3
 check "a runner failure keeps its own status" "$s" 3
 check "a runner failure leaves namespace, profile and evidence" "$(kept)" kept

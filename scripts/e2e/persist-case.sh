@@ -17,7 +17,8 @@
 # exact status of every step.
 #
 # Tools the stand-in test swaps: PERSIST_ZMX (the app's zmx), PERSIST_FORGET
-# (forgets saved windows), PERSIST_PS (the process snapshot), PERSIST_RM.
+# (forgets saved windows), PERSIST_PS (the process snapshot), PERSIST_RM,
+# PERSIST_DEFAULTS.
 
 # A top-level helper: a function defined inside another is global in bash
 # and would replace a caller's function of the same name.
@@ -78,6 +79,22 @@ if bad or valid == 0:
     # The receipt, also for a clean pass whose evidence directory goes.
     echo "census $label: $(cat "$st")$( [ -s "$out" ] && printf '; %s' "$(tr '\t\n' ' ;' < "$out")")"
     return 0
+}
+
+# persist_leftovers SUPPORT BUNDLE: removes what macOS keeps for the case's own
+# bundle identifier beside its support directory: settings, caches, web data.
+# No other identifier than that of a case. Prints what is still there and
+# returns 1 then.
+persist_leftovers() {
+    local library="${1%/Application Support/*}" bundle="$2" path left=0
+    case "$bundle" in com.tako-core.terminal.e2e-*) ;; *) return 0 ;; esac
+    # A case that has changed no setting has none to delete.
+    "${PERSIST_DEFAULTS:-defaults}" delete "$bundle" > /dev/null 2>&1 || :
+    for path in "Preferences/$bundle.plist" "Caches/$bundle" "HTTPStorages/$bundle" "WebKit/$bundle"; do
+        "${PERSIST_RM:-rm}" -rf "$library/$path" || :
+        [ ! -e "$library/$path" ] || { echo "$path"; left=1; }
+    done
+    return "$left"
 }
 
 # persist_cleanup SESSIONS SUPPORT BUNDLE APPEXE EVIDENCE: stop this case's
@@ -151,6 +168,11 @@ persist_cleanup() {
         _persist_problem "$problems" "the case's state could not be removed (status $status)"
         return 7
     fi
+    local left
+    left="$(persist_leftovers "$support" "$bundle" 2>> "$evidence/rm.err")" || {
+        _persist_problem "$problems" "what macOS keeps for $bundle could not be removed: $(echo $left)"
+        return 7
+    }
     return 0
 }
 
