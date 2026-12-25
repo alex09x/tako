@@ -2,10 +2,10 @@
 
 The repository is public. Workflows use standard `macos-26` Apple Silicon
 GitHub-hosted runners, not paid larger runners. Jobs are guarded against
-running this configuration in a private repository. Test logs stay in the
-Actions run; automatic test artifact uploads and paid cache expansion are
-not enabled. Release candidates use draft GitHub Releases instead of
-accumulating Actions artifact storage.
+running this configuration in a private repository. Jobs pass their builds on
+as artifacts of the run and keep logs and test results there, for 14 days.
+Paid cache expansion is not enabled. Release candidates use draft GitHub
+Releases instead of accumulating Actions artifact storage.
 
 The free-compute claim applies to standard runners in this public repository.
 An account-wide billing summary can also contain other repositories and products.
@@ -20,7 +20,7 @@ the runner's SKU name alone. See [billing report fields](https://docs.github.com
 reusable by the release workflow for an exact source commit. Engine, CLI,
 Swift, application and UI stages are separate so a failure is visible
 at its actual boundary. Separate end-to-end jobs run ordinary Mac interactions
-and all 32 isolated persistence scenarios. A workflow definition is not proof
+and all isolated persistence scenarios. A workflow definition is not proof
 of execution: inspect the run's test counts, failures and hardware-specific
 skips.
 

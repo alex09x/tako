@@ -35,8 +35,10 @@ import tempfile
 from threading import Lock
 import time
 
-# Not from Docker Hub: it lets one address fetch only so many in an hour.
-LIBRARY = "public.ecr.aws/docker/library/"
+# The official images are in several places, and each lets one address fetch only
+# so much.
+LIBRARIES = ["public.ecr.aws/docker/library/", "mirror.gcr.io/library/", "docker.io/library/"]
+LIBRARY = LIBRARIES[0]
 SYSTEMS = [
     *(LIBRARY + name for name in (
         "centos:7", "oraclelinux:7-slim", "rockylinux:8", "almalinux:9", "fedora:43", "debian:9-slim", "debian:10-slim",
@@ -76,18 +78,32 @@ def run(*command, data=None, env=None, limit=60):
     return done.returncode, done.stdout.strip(), done.stderr.strip()
 
 
-def pull(image):
-    """One at a time and again after a pause, as the registries want it."""
+def fetch(image):
+    """The name of the image on this machine. One at a time and again after a pause, as the registries want it."""
     with FETCHING:
+        # Not earlier: the image before can have found out that a registry hangs.
+        names = [image]
+        if image.startswith(LIBRARY):
+            names = [place + image.removeprefix(LIBRARY) for place in LIBRARIES]
+        # An image that is here stays as it is: it can belong to somebody.
+        for name in names:
+            if run("docker", "image", "inspect", name)[0] == 0:
+                return name
         said = ""
         for pause in (0, 3, 6, 12, 24):
-            # An image that is here stays as it is: it can belong to somebody.
-            if run("docker", "image", "inspect", image)[0] == 0:
-                return
+            if not names:
+                break
             time.sleep(pause)
-            code, _, said = run("docker", "pull", "--quiet", image, limit=240)
-            if code == 0:
-                return
+            for name in list(names):
+                try:
+                    code, _, said = run("docker", "pull", "--quiet", name, limit=240)
+                except Wrong as wrong:
+                    # It hangs, and the next image asks there last.
+                    code, said = 1, str(wrong)
+                    names.remove(name)
+                    LIBRARIES.sort(key=name.startswith)
+                if code == 0:
+                    return name
         raise Wrong(f"no image: {said[-80:]}")
 
 
@@ -209,8 +225,7 @@ def system(image, takoctl, env, old):
     """The line of one system: its name and what went wrong."""
     host = None
     try:
-        pull(image)
-        host = Host(image, takoctl, env)
+        host = Host(fetch(image), takoctl, env)
         told = host.sh('test ! -r /etc/os-release || . /etc/os-release; echo "$PRETTY_NAME"') or image
         return told, check(host, old)
     except Wrong as wrong:
