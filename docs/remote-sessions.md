@@ -378,6 +378,12 @@ Run the focused Rust tests with `cargo test --manifest-path takoctl/Cargo.toml r
 For the isolated PTY test set TAKO_TEST_SESSION to the absolute path of the
 matching pinned binary and run
 `cargo test --manifest-path ../tako-core/remote/Cargo.toml -p tako-server --test remote_sessions -- --ignored`.
+`python3 scripts/linux-install-matrix.py TAKOCTL TOOLS` installs Tako Server in
+the images of 24 Linux distributions (23 on arm64), types into a shell and updates
+the server under it. It needs Docker and a debug build of takoctl on a Linux
+machine, where `docker exec` takes the place of SSH. TOOLS is the directory
+Contents/Resources/Remote of the app, or one like it.
+
 Run `tako server bench 100` on a host and `tako remote bench HOST 100`
 from the client. Each benchmark creates a temporary cat session, times a
 single connection and attach, then reports distributions for requests,
