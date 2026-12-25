@@ -273,7 +273,7 @@ The command `tako connect HOST` lists sessions and adding NAME attaches.
 ## The protocol
 
 Tako speaks the Terminal Remote Protocol, TRP 1 for short. Read the
-[specification](https://github.com/alex09x/tako-core/blob/main/docs/draft-panasenko-terminal-remote-protocol-00.md)
+[specification](https://github.com/alex09x/tako-core/blob/main/docs/draft-alex09x-terminal-remote-protocol-00.md)
 and the [SDK guide](https://github.com/alex09x/tako-core/tree/v0.4.0/remote).
 
 SSH runs a fixed command, `exec "$HOME/.local/bin/tako" server connect`.

@@ -46,7 +46,7 @@ command, Linux and Mac hosts, SSH transport, session persistence and benchmarks.
 Tako uses [TakoCore 0.4.0](https://github.com/alex09x/tako-core/releases/tag/v0.4.0).
 The macOS app includes the server and matching host tools for Apple silicon
 and Linux (x86_64 and arm64). They speak the
-[Terminal Remote Protocol](https://github.com/alex09x/tako-core/blob/main/docs/draft-panasenko-terminal-remote-protocol-00.md), TRP 1 for short, for which
+[Terminal Remote Protocol](https://github.com/alex09x/tako-core/blob/main/docs/draft-alex09x-terminal-remote-protocol-00.md), TRP 1 for short, for which
 anyone can write a client or a server. Remote commands require Tako 0.2.7 or later.
 
 ## Plugins for macOS
