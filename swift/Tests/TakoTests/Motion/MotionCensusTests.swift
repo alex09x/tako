@@ -132,28 +132,13 @@ struct MotionCensusTests {
              coveredBy: ["testTheTerminalsDisplayLinkSleepsWakesAndIsParkedOffWindow"]),
         Site(file: "TakoTerminalNSView.swift", code: "var displayLink: CADisplayLink?",
              what: "the terminal's display link", coveredBy: ["testTheTerminalsDisplayLinkSleepsWakesAndIsParkedOffWindow", "testPresentationPauseTransitionsAreIdempotent"]),
-        Site(file: "TakoTerminalView+Metal.swift", code: "let link = CADisplayLink(target: proxy, selector: #selector(DisplayLinkProxy.tick))",
-             what: "the terminal's frames on iOS (tako-core's iOS simulator tests)",
-             coveredBy: ["testADroppedFrameIsRetriedByTheDisplayLinkWithoutNewDamage",
-                         "testATailRestoredWhileMode2026HeldTheRedrawIsTheFrameThatEndsUpOnTheLayer"]),
-        Site(file: "TakoTerminalView.swift", code: "var displayLink: CADisplayLink?",
-             what: "the iOS terminal's display link (tako-core's iOS simulator tests)",
-             coveredBy: ["testADroppedFrameIsRetriedByTheDisplayLinkWithoutNewDamage", "testThemeChangeRebuildsRendererStateWithoutDuplicates"]),
-        Site(file: "TakoTerminalView.swift", code: "var kineticDisplayLink: CADisplayLink?",
-             what: "iOS kinetic scrolling", coveredBy: ["testKineticDecelerationMonotonicDecay", "testAFlickCoastsOnTheDisplayLinkAndItSleepsOnceStill"]),
-        Site(file: "TakoTerminalView+Gestures.swift", code: "let link = CADisplayLink(target: proxy, selector: #selector(KineticDisplayLinkProxy.tick(_:)))",
-             what: "iOS kinetic scrolling decelerates", coveredBy: ["testKineticDecelerationMonotonicDecay", "testKineticDecelerationTerminalStopAndZeroResidual", "testAFlickCoastsOnTheDisplayLinkAndItSleepsOnceStill"]),
-        Site(file: "TakoTerminalView+Gestures.swift", code: "@objc func tick(_ link: CADisplayLink) {",
-             what: "iOS kinetic scrolling's frames", coveredBy: ["testKineticDecelerationCancellation", "testAFlickCoastsOnTheDisplayLinkAndItSleepsOnceStill"]),
-        Site(file: "TakoTerminalView+Gestures.swift", code: "func kineticDisplayLinkFired(_ link: CADisplayLink) {",
-             what: "iOS kinetic scrolling's step", coveredBy: ["testKineticDecelerationVelocityThreshold", "testKineticDecelerationMaxVelocityClamping", "testAFlickCoastsOnTheDisplayLinkAndItSleepsOnceStill"]),
         // Timers: what moves on a timer, and what a timer does instead.
         Site(file: "TakoTerminalNSView+Drawing.swift",
              code: "blinkTimer = Timer.scheduledTimer(withTimeInterval: CursorBlink.phaseDuration(lit: blinkStateVisible),",
              what: "the cursor is lit 0.72 s, out 0.48 s", coveredBy: ["testTheCursorIsLitFor720msThenOutFor480ms"]),
         Site(file: "CursorBlink.swift",
              code: "timer = Timer.scheduledTimer(withTimeInterval: CursorBlink.phaseDuration(lit: isLit), repeats: false)",
-             what: "the phone's cursor blinks as the Mac's, on CursorBlinker",
+             what: "the cursor of the terminal for iOS, in a file of tako-core that this app has as well",
              coveredBy: ["testItIsLit720msThenOut480msThenLitAgain", "testATimerReplacedMeanwhileChangesNothing",
                          "testTheIOSCursorIsLitFor720msThenOutFor480ms"]),
         Site(file: "AboutViewModel.swift", code: "timerCancellable = Timer.publish(every: 3, on: .main, in: .common)",
@@ -286,8 +271,6 @@ struct MotionCensusTests {
              what: "the grid takes the last size once a resize settles", coveredBy: ["testTheGridTakesTheLastSizeOnceTheResizeSettles"]),
         Site(file: "TakoTerminalNSView+Presentation.swift", code: #"DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)"#,
              what: "a capped surface lets its next frame through after its throttle", coveredBy: ["testAPresentationThrottleLetsTheNextFrameThroughAfterItsDelay"]),
-        Site(file: "TakoTerminalView+Display.swift", code: #"DispatchQueue.main.asyncAfter("#,
-             what: "the phone's grid takes the last size once a resize settles (tako-core's iOS simulator tests)", coveredBy: ["testThePhonesGridTakesTheLastSizeOnceTheResizeSettles"]),
         Site(file: "PaneOverviewView.swift", code: #"try? await Task.sleep(nanoseconds: UInt64(oneOff * 1_000_000_000))"#,
              what: "the Overview goes back to 30 a second once a one-off has played", coveredBy: ["aOneOffTakesEveryFrameUntilItRestsThenThirtyAgain"]),
         Site(file: "PaneOverviewView.swift", code: #"DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {"#,
@@ -318,8 +301,6 @@ struct MotionCensusTests {
              what: "the sticky header and its hover change at once", coveredBy: ["testTheStickyHeaderAndItsHoverChangeAtOnce"]),
         Site(file: "TakoTerminalNSView+Triggers.swift", code: "CATransaction.setDisableActions(true)",
              what: "trigger highlights come and move at once", coveredBy: ["testTriggerHighlightsComeAndMoveAtOnce"]),
-        Site(file: "TakoTerminalView+Metal.swift", code: "CATransaction.setDisableActions(true)",
-             what: "the phone's Metal layer takes a resize at once (tako-core's iOS simulator tests)", coveredBy: ["testThePhonesMetalLayerTakesANewSizeAtOnce"]),
         Site(file: "PaneOverviewView.swift", code: #"DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { isSearchFieldFocused = true }"#,
              what: "the Overview's search field takes focus", coveredBy: [delayedAction]),
         // The desktop canvas, settings and setup (frozen desktop reference).
@@ -395,7 +376,9 @@ struct MotionCensusTests {
     private static let scanned: [(file: String, line: String)] = scan()
 
     private static func scan() -> [(file: String, line: String)] {
-        (swiftFiles(under: "Sources") + swiftFiles(in: takoCoreUIRoot)).flatMap { url -> [(String, String)] in
+        // tako-core also has the terminal for iOS, which this app does not show.
+        let ui = swiftFiles(in: takoCoreUIRoot).filter { !$0.lastPathComponent.hasPrefix("TakoTerminalView") }
+        return (swiftFiles(under: "Sources") + ui).flatMap { url -> [(String, String)] in
             let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
             return text.split(separator: "\n", omittingEmptySubsequences: false).compactMap { raw in
                 let line = raw.trimmingCharacters(in: .whitespaces)
@@ -435,20 +418,6 @@ struct MotionCensusTests {
     }
 
     // MARK: - Motion with no other test
-
-    /// The phone's view is built only for the phone, so the Mac cannot run
-    /// it: it blinks on `CursorBlinker`, which the Mac does run.
-    @Test func thePhonesViewBlinksOnTheSharedBlinker() throws {
-        let ui = Self.takoCoreUIRoot
-        let view = try String(contentsOf: ui.appendingPathComponent("TakoTerminalView.swift"), encoding: .utf8)
-        let display = try String(contentsOf: ui.appendingPathComponent("TakoTerminalView+Display.swift"), encoding: .utf8)
-        let metal = try String(contentsOf: ui.appendingPathComponent("TakoTerminalView+Metal.swift"), encoding: .utf8)
-        #expect(view.contains("lazy var blinker = CursorBlinker("))
-        #expect(view.contains("var blinkStateVisible: Bool { blinker.isLit }"))
-        #expect(display.contains("blinker.restart()"))
-        #expect(metal.contains("cursorBlinkPhaseOn = theme.cursorBlink ? blinkStateVisible : true"), "the drawn cursor follows the blink")
-        #expect(!display.contains("Timer.") && !view.contains("Timer.scheduledTimer"), "the phone's view times no blink of its own")
-    }
 
     @Test func theResizeEdgeLightsAndGoesOutIn120ms() throws {
         let grip = SessionSidebarGripView(frame: NSRect(x: 0, y: 0, width: 12, height: 300))
