@@ -53,6 +53,11 @@ class SwiftWatchdogTests(unittest.TestCase):
             "[(print('progress', flush=True), time.sleep(0.1)) for _ in range(6)]")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_the_runner_writes_every_line_at_once(self):
+        # Otherwise the watchdog measures how fast a block fills.
+        result = self.supervise("import os; print('unbuffered:', os.environ.get('NSUnbufferedIO'))")
+        self.assertIn("unbuffered: YES", result.stdout)
+
     def test_stalled_runtime_fails_and_reaps_its_child(self):
         result = self.supervise(
             "import os,time; print('child-pid='+str(os.getpid()), flush=True); "

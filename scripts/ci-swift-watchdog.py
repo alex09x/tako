@@ -107,7 +107,12 @@ def runtime_started(line):
 
 
 def run(command, idle_timeout, directory):
-    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    # `swift test` fills a block of 16 KB before it writes to a pipe. Slow tests
+    # with little output need three minutes for one, which looked like a stall.
+    # Foundation writes every line at once with this.
+    environment = {**os.environ, "NSUnbufferedIO": "YES"}
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+                            env=environment)
     pending = bytearray()
     runtime = False
     last_output = time.monotonic()
