@@ -82,7 +82,7 @@ class LocateTests(unittest.TestCase):
                      plistlib.dumps({"AvailableLibraries": "x"}),
                      plistlib.dumps({"AvailableLibraries": [{"LibraryIdentifier": "a", "LibraryPath": 3}]}),
                      b"<?xml version='1.0'?><plist><dict><key>d</key><date>not a date</date></dict></plist>",
-                     self.libraries("macos-arm64")):
+                     self.libraries("ios-arm64")):
             self.write_info(body)
             with self.assertRaisesRegex(tako_core.Unresolved, "resolve the package again"):
                 self.locate()
@@ -90,8 +90,8 @@ class LocateTests(unittest.TestCase):
     def test_a_slice_missing_its_archive_says_to_resolve_again(self):
         self.write_info(self.libraries(*tako_core.REQUIRED_SLICES))
         self.complete_slices()
-        os.remove(os.path.join(self.framework, "ios-arm64", "libtako_core.a"))
-        with self.assertRaisesRegex(tako_core.Unresolved, "ios-arm64: .*libtako_core.a is missing"):
+        os.remove(os.path.join(self.framework, "macos-arm64", "libtako_core.a"))
+        with self.assertRaisesRegex(tako_core.Unresolved, "macos-arm64: .*libtako_core.a is missing"):
             self.locate()
 
     def test_a_checkout_with_an_edited_or_added_file_is_refused(self):

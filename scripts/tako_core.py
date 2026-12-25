@@ -30,9 +30,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKAGE = os.path.join(ROOT, "swift")
 RESOLVED = os.path.join(PACKAGE, "Package.resolved")
 IDENTITY = "tako-core"
-# The framework slices the direct builders link: the Mac app, the simulator
-# app (scripts/build-iosapp.py) and the phone.
-REQUIRED_SLICES = ("macos-arm64", "ios-arm64-simulator", "ios-arm64")
+# The framework slices that scripts/build-macapp.py links.
+REQUIRED_SLICES = ("macos-arm64",)
 # What locate() returns, for --field.
 FIELDS = ("version", "revision", "checkout", "ui_sources", "shader", "xcframework", "slices")
 

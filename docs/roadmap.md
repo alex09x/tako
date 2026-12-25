@@ -73,7 +73,6 @@ What exists today, so that the plan below starts from facts:
 - **`takoctl`:** `version`, `tree`, `send`, `type`, `key`, `text`, `tab-new`, `split`, `focus`,
   `title`, `close`, `notify`, `find`, `dialog`, `last`, `wait`, `run`, addressed by pane id,
   over a user-only local socket.
-- **iOS app:** SSH sessions over the engine's own transport, host-key prompts, key row.
 
 ## Milestones at a glance
 
@@ -84,7 +83,7 @@ What exists today, so that the plan below starts from facts:
 | M2 (0.3) | Attention layer: know what every session needs | B1-B10; E2, E3, E8; G1, G2, G5 |
 | M3 (0.4) | Agent workspaces: many agents, one calm window | C1-C10; E4, E9 |
 | M4 (0.5) | Artifacts, preview and review | D1-D5; E5, E6, E7, E10 |
-| M5 (0.6) | Sessions, remote and devices | F1-F7 |
+| M5 (0.6) | Sessions, remote and devices | F1-F5, F7 |
 | M6 (0.7) | Customization, ecosystem, accessibility | H1-H8 |
 | 1.0 | Stable surfaces and support promises | See "What 1.0 means" |
 
@@ -316,8 +315,7 @@ Known gaps, each with a reproducer:
 - SSH: some valid ECDSA P-256 private keys fail to load;
 - SSH: keyboard-interactive authentication and multi-factor prompts are not implemented.
 
-Done when each has a regression test that failed before the fix, and the iOS walkthrough passes
-with images, emoji and an MFA-protected host.
+Done when each has a regression test that failed before the fix.
 
 ### [ ] A6. Calm under agent load
 
@@ -796,7 +794,7 @@ attachment against user workflows and records an architectural decision.
 
 ### [ ] F5. iPhone companion for Mac sessions
 
-Tako already has an iOS app with its own SSH transport. Extend it to pair with the Mac:
+An iPhone app, which is not part of this repository, pairs with the Mac:
 
 - pair by QR code over the local network or the user's own private network; end-to-end
   encrypted; no relay service by default; devices can be revoked from the Mac;
@@ -805,14 +803,6 @@ Tako already has an iOS app with its own SSH transport. Extend it to pair with t
 
 Done when a developer away from the Mac sees that an agent is waiting, answers it from the phone,
 and the agent continues -- with no third-party service in the path.
-
-### [ ] F6. iOS app maturity
-
-Keyboard-interactive and MFA authentication (A5), host-key management, keys stored in the Secure
-Enclave or keychain, agent forwarding as an explicit per-host choice, and graceful behaviour when
-the app is backgrounded.
-
-Done when the iOS walkthrough covers each of these against local test servers.
 
 ### [ ] F7. Read-only session sharing (*evaluate*)
 
@@ -1019,7 +1009,7 @@ These are decisions, written down so they are not reopened without new informati
   marks; the shell keeps its own prompt, completion and history.
 - **Running agents in a hosted cloud.** Tako runs what the user runs, on machines the user owns.
 - **A non-Apple desktop app.** The engine stays portable (TakoCore Linux CI), the app stays
-  native to macOS and iOS.
+  native to macOS.
 
 ## What 1.0 means
 

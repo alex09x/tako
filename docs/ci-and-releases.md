@@ -18,18 +18,16 @@ the runner's SKU name alone. See [billing report fields](https://docs.github.com
 
 `ci.yml` runs on pull requests, main pushes and manual dispatch. It is also
 reusable by the release workflow for an exact source commit. Engine, CLI,
-Swift, application, iOS and UI stages are separate so a failure is visible
-at its actual boundary. Separate end-to-end jobs run ordinary Mac interactions,
-all 32 isolated persistence scenarios, the iOS surface suite and the iOS SSH
-scenarios/walkthrough with its existing coverage gate. A workflow definition is not proof of execution:
-inspect the run's test counts, failures and hardware-specific skips.
+Swift, application and UI stages are separate so a failure is visible
+at its actual boundary. Separate end-to-end jobs run ordinary Mac interactions
+and all 32 isolated persistence scenarios. A workflow definition is not proof
+of execution: inspect the run's test counts, failures and hardware-specific
+skips.
 
 `scripts/ci_plan.py` chooses the stages in a short Linux job before any Mac
 starts. A push to main runs nothing when a pull request run of the same commit
-passed every Mac stage with the same files. The iOS stages run in a pull request that changes the
-iOS app, its tests, the pinned `tako-core` release or the CI scripts, and in
-every pull request from a `release/` branch. Manual and release runs are full,
-and so is any run whose history or changed files cannot be read.
+passed every stage with the same files. Every other run is full, and so is a
+push to main whose earlier runs cannot be read.
 
 Checkout is pinned to the event commit (or an explicitly supplied source
 commit), so retrying a pull-request run cannot silently test a newer branch.
@@ -67,9 +65,7 @@ failure.
 
 The action's build cache is off. `takoctl` is the only Rust in the shared
 build, the UI test build and the release package, and a warm cache saves
-seconds of a build that takes minutes in Swift and Xcode. The iOS simulator
-stage also compiles the engine's test SSH server, a minute or more of a
-half-hour stage that runs only when a change can reach iOS. Only `main` may
+seconds of a build that takes minutes in Swift and Xcode. Only `main` may
 write the cache, and `main` skips the builds its pull request already ran.
 
 Keep the existing target, feature, locked-resolution and coverage arguments when

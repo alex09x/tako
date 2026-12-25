@@ -9,7 +9,7 @@ JetBrains Mono for anything monospaced and Space Grotesk for headings.
 | Claw | `#FF7A3D` | the mark's claws, hover states |
 | Rust | `#C23E0E` | the mark on light backgrounds |
 | Ink | `#1A1512` | the macOS icon plate, dark chrome |
-| Paper | `#FAF7F2` | light chrome, the mark on the iOS plate |
+| Paper | `#FAF7F2` | light chrome |
 
 `takocore-mark.svg` is the mark. It is nothing but rounded rectangles, so
 `make-icons.swift` draws it directly instead of pulling in an SVG renderer:
@@ -18,7 +18,7 @@ JetBrains Mono for anything monospaced and Space Grotesk for headings.
 swiftc -O -o /tmp/make-icons brand/make-icons.swift && /tmp/make-icons
 ```
 
-That writes `brand/out/{macos,ios}/icon_*.png`. At 32pt and below the two
+That writes `brand/out/macos/icon_*.png`. At 32pt and below the two
 oranges stop being distinguishable, so those sizes collapse to a single
 colour, as the brand sheet calls for. `brand/out/TakoCore.icns` is what
 the macOS build bundles.
@@ -48,31 +48,11 @@ source "$TAKO_RESOURCES_DIR/shell-integration/zsh/tako-prompt.zsh"
 
 `TAKO_PROMPT=0` keeps your own prompt.
 
-## iOS
-
-`swift/Sources/iOSApp` is the phone shell: a session list and a session
-screen, with the key row a phone keyboard lacks. Below the UI it is the
-same Rust engine and the same CoreText renderer the Mac runs — that layer
-carries no AppKit and no UIKit, which is what makes it portable at all.
-Upstream's macOS app contributes nothing here: it is AppKit from top to
-bottom, and its own iOS target is fifty lines.
-
-```
-python3 scripts/build-iosapp.py
-xcrun simctl install <device> target/iosapp/TakoCore.app
-xcrun simctl launch <device> com.tako-core.ios
-```
-
-Pass `--open-demo` to land straight in a session.
-
-iOS forbids fork/exec, so a session here is remote, connecting via
-the engine's built-in SSH client transport.
-
 ## The palette
 
 The design's terminal is warm, not blue. The engine carries these as its
-own defaults, so a host that never sends OSC 10/11 — the iOS app, an
-embedder — still gets the product's look:
+own defaults, so a host that never sends OSC 10/11, such as an embedder,
+still gets the product's look:
 
 | role | hex |
 |---|---|

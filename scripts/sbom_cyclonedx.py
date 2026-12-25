@@ -32,7 +32,7 @@ def generate_cyclonedx(version, commit, cargo_pkgs, swift_pkgs, timestamp, runti
         "type": "application",
         "name": "tako",
         "version": version,
-        "description": "A high-performance macOS/iOS VT terminal emulator and agent workspace platform.",
+        "description": "A high-performance macOS VT terminal emulator and agent workspace platform.",
         "licenses": [{"license": {"id": "MIT"}}],
         "purl": root_ref,
         "externalReferences": [

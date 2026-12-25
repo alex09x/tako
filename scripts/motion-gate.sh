@@ -54,7 +54,6 @@ SUITES=(
     SecureInputOverlayTests
     AboutCoverageTests
     InputOwnershipTests
-    TerminalTouchScrollTests    # kinetic scrolling (iOS)
     TabBarClose                 # closing from the strip's ✕
     clickingTheTabBarCloseButton
 )

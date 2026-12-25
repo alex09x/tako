@@ -24,19 +24,18 @@ Normal and persistence scenarios use their respective isolated app runners.
 
 | Entry point | Purpose |
 |---|---|
-| `check.sh` / `check_run.py` | Swift filters, E2E scenarios, self-tests and iOS unit checks |
+| `check.sh` / `check_run.py` | Swift filters, E2E scenarios and self-tests |
 | `swift-test.sh` | Swift test runner against the pinned tako-core release |
 | `selftest-macapp.sh` | Built app's event, PTY and rendering self-tests |
 | `e2e-macapp.sh` | Low-level Accessibility runner against an already built test app |
 | `e2e-persist.sh` | Live-session persistence journeys with separate app and session state |
 | `e2e-layout.sh` | Separate crash, layout recovery and upgrade journeys |
 | `uitest.sh` | Actual macOS XCUITest runner |
-| `ios-unit-test.sh`, `simtest.py` | iOS simulator unit tests and app journeys |
 | `motion-check.sh`, `motion-gate.sh`, `motion-mutants.py` | Motion-specific capture, gates and mutation checks |
 | `ci.sh` | Explicit full multi-stage run, including lint and coverage gates |
 
-The coverage gates remain available for Swift and iOS release work; the
-engine and TakoCoreUI are tested in tako-core.
+The coverage gate remains available for release work; the engine and
+TakoCoreUI are tested in tako-core.
 An ordinary targeted change does not require running the full CI command.
 
 ## Builds and releases
@@ -44,13 +43,11 @@ An ordinary targeted change does not require running the full CI command.
 | Entry point | Purpose |
 |---|---|
 | `build-macapp.py` | Native macOS app; see the root README for an isolated development launch |
-| `build-iosapp.py` | iOS application build |
-| `tako_core.py` | The pinned tako-core release (checkout and engine framework) for the app builders |
+| `tako_core.py` | The pinned tako-core release (checkout and engine framework) for the app builder |
 | `session_runtime.py` | The released session runtime and its notices, checked against `packaging/session-runtime.json` |
 | `release-macapp.py` | Developer ID verification, notarization and distributable macOS packaging |
 | `sign-macapp.py` | Sign and optionally notarize a downloaded candidate without rebuilding it |
 | `generate-sbom.py` | Supply-chain metadata for the release, from the pinned tako-core release |
-| `install-iphone.sh`, `deploy-ios-testflight.sh` | Device installation and TestFlight delivery |
 
 Use signed, notarized release artifacts for installation. A local development
 bundle is a separate workflow; these entry points do not provide a production
@@ -74,7 +71,6 @@ start, inspect its crash report in macOS Console instead.
 | `esctest.sh`, `ucs-detect.sh` | Manual terminal conformance and Unicode-width tools |
 | `frame-diffs/` | Generator for committed differential-rendering fixtures |
 | `probes/` | Optional host permission and signing diagnostics; see its [guide](probes/README.md) |
-| `tcp_fault_proxy.py` | Fault injection for SSH and transport tests |
 
 Manual utilities are intentionally separate from the default test and build
 entry points. An unreferenced manual tool is not necessarily obsolete.

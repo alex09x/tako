@@ -83,7 +83,7 @@ class AppLocationsTests(unittest.TestCase):
 
     def test_the_cli_exits_3_with_its_reason(self):
         with mock.patch.object(app_locations, "ROOT", self.link):
-            self.assertEqual(app_locations.main(["check-source", "ios-simtest"]), 3)
+            self.assertEqual(app_locations.main(["check-source", "macos-ui-tests"]), 3)
             self.assertEqual(app_locations.main(["check-app", os.path.join(self.link, "a.app")]), 3)
             self.assertEqual(app_locations.main(["check-app", os.path.join(self.internal, "a.app")]), 0)
             self.assertEqual(app_locations.main(["bogus"]), 2)

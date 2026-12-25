@@ -46,7 +46,7 @@ SUMMARY = re.compile(
     r"^test result: |"
     r"^Ran \d+ tests? in |^OK( |$)|^FAILED \(|"
     r"^tako e2e: |^macapp self-test: |^prebuilt: |^built |"
-    r"\[simtest\] \d+/\d+ scenarios|Completed \d+ tests? with \d+ failures?|"
+    r"Completed \d+ tests? with \d+ failures?|"
     r"^passed=\d+ failed=\d+|^ok +\d|^shard \d+/\d+: all \d+ assigned scenarios finished|"
     r"^COMPILED ONLY|^Run evidence: "
 )

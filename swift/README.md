@@ -1,10 +1,10 @@
 # Tako's Swift package
 
-The macOS app layer (`Sources/TakoApp`, `Sources/TakoKit`, `Sources/TakoObjC`),
-the iOS app's sources (`Sources/iOSApp`) and their tests (`Tests/TakoTests`).
+The macOS app layer (`Sources/TakoApp`, `Sources/TakoKit`, `Sources/TakoObjC`)
+and its tests (`Tests/TakoTests`).
 
-The terminal engine and its views -- `TakoTerminalNSView`,
-`TakoTerminalView`, the Metal renderer and the CoreText fallback -- are
+The terminal engine and its view -- `TakoTerminalNSView`, the Metal renderer
+and the CoreText fallback -- are
 `TakoCoreUI` from [tako-core](https://github.com/alex09x/tako-core), at the
 one exact release `Package.swift` names; `Package.resolved` records its
 commit, and SwiftPM checks the engine framework's checksum. Their

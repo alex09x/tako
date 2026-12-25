@@ -18,8 +18,8 @@ import PackageDescription
 // come from tako-core at one exact release; SwiftPM checks the framework's
 // checksum, and Package.resolved records the commit. The app links the same
 // release: scripts/tako_core.py hands the resolved checkout and framework to
-// scripts/build-macapp.py and scripts/build-iosapp.py, which drive swiftc
-// directly (see their own module and link ordering).
+// scripts/build-macapp.py, which drives swiftc directly (see its own module
+// and link ordering).
 //
 // The remaining targets (TakoKit, TakoObjC, Tako) wrap the macOS app layer
 // (swift/Sources/TakoApp, see ../ARCHITECTURE.md) so upstream's own test
@@ -28,7 +28,7 @@ let package = Package(
     name: "Tako",
     // macOS 14: TakoTerminalNSView drives redraws with CADisplayLink, which
     // does not exist on 13.
-    platforms: [.macOS(.v14), .iOS(.v17)],
+    platforms: [.macOS(.v14)],
     dependencies: [
         .package(url: "https://github.com/alex09x/tako-core.git", exact: "0.4.0"),
     ],
@@ -87,21 +87,6 @@ let package = Package(
         .testTarget(
             name: "TakoTests",
             dependencies: ["Tako"]
-        ),
-
-        // Claims Sources/iOSApp explicitly so SPM doesn't treat it as an
-        // orphaned implicit target (it has its own bridging header). Its real
-        // source needs UIKit/the iOS SDK, which this macOS-only test package
-        // can't build, and is built instead by ios/project.yml. Declared purely
-        // so the package graph resolves; not part of the test suite.
-        //
-        // Named as a `sources` allow-list rather than an `exclude` deny-list:
-        // the deny-list silently went stale every time a file was added
-        // beside it, and the failure landed on whoever next ran
-        // `swift build` rather than on whoever added the file.
-        .target(
-            name: "iOSApp",
-            sources: ["PackagePlaceholder.swift"]
         ),
     ]
 )

@@ -38,10 +38,6 @@ struct MotionCensusTests {
     /// When a dialog shows or focus moves: a delay in what Tako does, not
     /// motion the design draws.
     static let delayedAction = "delayed action"
-    /// The phone's app: its targets are in ios/project.yml, built and run
-    /// by xcodebuild on a simulator, not by the package's tests.
-    static let phoneApp = "phone app"
-
     static let census: [Site] = pluginSites + [
         // The status layer: rings and surfaces of pills and live sidebar rows (Sessions UI 1b, 4a, 5a).
         Site(file: "Tako+TabStatusLayer+Ring.swift", code: #"let spin = CABasicAnimation(keyPath: "transform.rotation.z")"#,
@@ -151,8 +147,6 @@ struct MotionCensusTests {
              what: "iOS kinetic scrolling's frames", coveredBy: ["testKineticDecelerationCancellation", "testAFlickCoastsOnTheDisplayLinkAndItSleepsOnceStill"]),
         Site(file: "TakoTerminalView+Gestures.swift", code: "func kineticDisplayLinkFired(_ link: CADisplayLink) {",
              what: "iOS kinetic scrolling's step", coveredBy: ["testKineticDecelerationVelocityThreshold", "testKineticDecelerationMaxVelocityClamping", "testAFlickCoastsOnTheDisplayLinkAndItSleepsOnceStill"]),
-        Site(file: "SshFormScreen.swift", code: "withAnimation(Self.revealAnimation) {",
-             what: "the iOS SSH form scrolls to the passphrase in 0.2 s once a key is pasted", coveredBy: [phoneApp]),
         // Timers: what moves on a timer, and what a timer does instead.
         Site(file: "TakoTerminalNSView+Drawing.swift",
              code: "blinkTimer = Timer.scheduledTimer(withTimeInterval: CursorBlink.phaseDuration(lit: blinkStateVisible),",
@@ -205,20 +199,6 @@ struct MotionCensusTests {
         Site(file: "TabGroupCloseCoordinator.swift", code: "debounceTimer = Timer.scheduledTimer(",
              what: "debounces closing a tab group", coveredBy: [notMotion]),
         // Delays and clocks: asyncAfter, Task.sleep, the display's clock, implicit animation, spinners.
-        Site(file: "HostKeyPrompt.swift", code: #"try await Task.sleep(for: $0)"#,
-             what: "the phone: a new host key's buttons arm after 1 s", coveredBy: [phoneApp]),
-        Site(file: "LaunchProbe.swift", code: #"DispatchQueue.main.asyncAfter(deadline: .now() + deadline) {"#,
-             what: "the phone's launch probe, a test harness", coveredBy: [notMotion]),
-        Site(file: "LaunchProbe.swift", code: #"DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {"#,
-             what: "the phone's launch probe, a test harness", coveredBy: [notMotion]),
-        Site(file: "LaunchProbe.swift", code: #"DispatchQueue.main.asyncAfter(deadline: .now() + stepPause) {"#,
-             what: "the phone's launch probe, a test harness", coveredBy: [notMotion]),
-        Site(file: "SessionListScreen.swift", code: #"try? await Task.sleep(nanoseconds: Self.hostKeyMountDelay)"#,
-             what: "the phone: the host-key prompt waits 750 ms after connect", coveredBy: [phoneApp]),
-        Site(file: "SessionListScreen.swift", code: #"ProgressView().tint(Brand.ember)"#,
-             what: "the phone: a spinner while connecting", coveredBy: [phoneApp]),
-        Site(file: "TerminalScreen.swift", code: #"ProgressView().controlSize(.small).tint(Brand.claw)"#,
-             what: "the phone: a spinner while connecting", coveredBy: [phoneApp]),
         Site(file: "AppDelegate+Events.swift", code: #"DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(2)) {"#,
              what: "turns the global event tap on again", coveredBy: [notMotion]),
         Site(file: "AppDelegate+Launch.swift", code: #"DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {"#,
@@ -447,7 +427,7 @@ struct MotionCensusTests {
         let tests = (Self.swiftFiles(under: "Tests") + Self.swiftFiles(in: coreTests))
             .map { (try? String(contentsOf: $0, encoding: .utf8)) ?? "" }.joined()
         for site in Self.census {
-            for name in site.coveredBy where ![Self.notMotion, Self.delayedAction, Self.phoneApp].contains(name)
+            for name in site.coveredBy where ![Self.notMotion, Self.delayedAction].contains(name)
                 && !tests.contains("func \(name)(") {
                 Issue.record("\(site.file): \(site.what) names a test that is gone: \(name)")
             }

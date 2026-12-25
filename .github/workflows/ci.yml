@@ -35,8 +35,8 @@ concurrency:
 
 jobs:
   plan:
-    # Nothing on main for a commit its pull request already tested, and the
-    # iOS stages only for a change that can reach them (scripts/ci_plan.py).
+    # Nothing on main for a commit its pull request already tested
+    # (scripts/ci_plan.py).
     if: ${{ github.event.repository.visibility == 'public' && github.event.repository.private == false }}
     name: Plan
     runs-on: ubuntu-latest
@@ -51,7 +51,6 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
           persist-credentials: false
 
       - name: Choose the stages
@@ -230,7 +229,7 @@ jobs:
   tests:
     # Standard public-repository arm64 runners only; no LAN or signing keys.
     # A failed native producer must not suppress the independent CLI,
-    # Python, Swift and iOS results. Native consumers fail closed below.
+    # Python and Swift results. Native consumers fail closed below.
     if: ${{ !cancelled() && needs.plan.outputs.run == 'true' }}
     needs: [plan, prebuilt]
     name: ${{ matrix.stage }} ${{ matrix.shard && format('{0}/{1}', matrix.shard, matrix.shards) || '' }} (macOS arm64)
@@ -359,14 +358,6 @@ jobs:
           xcrun --sdk macosx metal --version
           xcrun --find metallib
 
-      - name: Install iOS project generator and show available simulators
-        if: ${{ startsWith(matrix.stage, 'ios-') }}
-        run: |
-          set -euo pipefail
-          brew install xcodegen
-          xcodegen --version
-          xcrun simctl list devices available
-
       - name: Inspect macOS UI automation
         # macapp-tests runs the app self-tests through the e2e runner, which
         # needs the same automation as the e2e stages (disposable hosted VM).
@@ -428,7 +419,6 @@ jobs:
           path: |
             target/ci-logs/
             target/ci-ui.*/
-            target/ci-ios.*/
             target/uitest-results/
             target/e2e-persist-evidence/
             target/ci-kept-state/
@@ -437,14 +427,6 @@ jobs:
             target/e2e-shard.txt
             target/uitest-shard.txt
             target/persist-shard.txt
-            target/simtest/results.json
-            target/simtest/*/dump.txt
-            target/simtest/*/screen.png
-            target/simtest/*/launch-diagnostics.log
-            target/simtest/walkthrough-*.log
-            target/simtest/walkthrough-summary.json
-            target/simtest/walkthrough-status.json
-            target/simtest/walkthrough-screenshots/
 
   ui-tests:
     # The macOS UI test classes in three shards (scripts/uitest_shards.py),

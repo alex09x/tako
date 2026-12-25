@@ -45,7 +45,7 @@ def generate_spdx(version, commit, cargo_pkgs, swift_pkgs, timestamp, runtime_pk
         "licenseConcluded": "MIT",
         "licenseDeclared": "MIT",
         "copyrightText": "Copyright (c) 2026 Alexander Panasenko",
-        "description": "A high-performance macOS/iOS VT terminal emulator and agent workspace platform.",
+        "description": "A high-performance macOS VT terminal emulator and agent workspace platform.",
         "supplier": "Person: Alexander Panasenko (alex@prod.codes)",
         "externalRefs": [
             {

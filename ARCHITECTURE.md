@@ -1,42 +1,40 @@
 # Architecture
 
-Tako is a terminal for macOS and iOS: two apps over a Rust VT engine and a
-Swift view layer that draws it with Metal. The engine, the view layer and the
-session runtime are [tako-core](https://github.com/alex09x/tako-core)'s; this
-repository holds the apps and builds them against one exact tako-core release.
+Tako is a terminal for macOS: an app over a Rust VT engine and a Swift view
+layer that draws it with Metal. The engine, the view layer and the session
+runtime are [tako-core](https://github.com/alex09x/tako-core)'s; this
+repository holds the app and builds it against one exact tako-core release.
 
 ```
- macOS app (swift/Sources/TakoApp)          iOS app (swift/Sources/iOSApp)
- windows, tabs, splits, quick terminal,     session list, SSH forms,
- takoctl control socket, sessions           key row, host-key prompts
-        |                                          |
- Tako.* adapter (_TakoShim) + TakoKit               |
-        |                                          |
-        +------------------+-----------------------+
-                           |
-   tako-core (pinned in swift/Package.swift)
-          TakoCoreUI: TakoTerminalNSView / TakoTerminalView, Metal
-          renderer, CoreText fallback, glyph atlas, sub-cell scrolling
-                           |
-          TakoCore.xcframework: the Rust engine (parser, terminal,
-          grid/scrollback, input encoding, Kitty graphics, SSH)
+ macOS app (swift/Sources/TakoApp)
+ windows, tabs, splits, quick terminal,
+ takoctl control socket, sessions
+        |
+ Tako.* adapter (_TakoShim) + TakoKit
+        |
+ tako-core (pinned in swift/Package.swift)
+        TakoCoreUI: TakoTerminalNSView, Metal renderer,
+        CoreText fallback, glyph atlas, sub-cell scrolling
+        |
+        TakoCore.xcframework: the Rust engine (parser, terminal,
+        grid/scrollback, input encoding, Kitty graphics)
 
  session runtime: tako-session from a tako-core release, bundled at
  Contents/Helpers/tako-session (pinned in packaging/session-runtime.json)
 ```
 
-## The engine and its views (tako-core)
+## The engine and its view (tako-core)
 
-`TakoTerminalNSView` (AppKit) and `TakoTerminalView` (UIKit) own the engine,
-feed it bytes from the host's transport, and present frames. The host keeps
-ownership of its PTY or socket and receives encoded input and resize events
-through the view's delegate. How they work, and their tests, are in tako-core.
+`TakoTerminalNSView` owns the engine, feeds it bytes from the host's
+transport, and presents frames. The host keeps ownership of its PTY or socket
+and receives encoded input and resize events through the view's delegate. How
+the engine and the view work, and their tests, are in tako-core.
 
 Tako takes them from one exact release: `swift/Package.swift` names the
 version, `swift/Package.resolved` records its commit, and SwiftPM checks the
 xcframework's checksum. `scripts/tako_core.py` resolves that release once and
 hands its checkout (TakoCoreUI's sources and Metal shader) and framework (the
-engine's static library and headers per platform) to the app builders.
+engine's static library and headers per platform) to the app builder.
 
 ## macOS app (`swift/Sources/TakoApp`)
 
@@ -62,12 +60,6 @@ against the hashes in `packaging/session-runtime.json`; the app bundles it at
 `Contents/Helpers/tako-session`, and checks its
 signed hash before it runs one.
 
-## iOS app (`swift/Sources/iOSApp`)
-
-A SwiftUI app over `TakoTerminalView` that connects over SSH through the
-engine's SSH transport. Built with XcodeGen from `ios/project.yml`, which
-takes TakoCoreUI from the same tako-core release as a Swift package.
-
 ## Tests
 
 For development, use `scripts/check.sh` with explicit targets, for example
@@ -81,12 +73,10 @@ build, test, release and manual diagnostic entry points.
   pinned tako-core release; `scripts/swift-coverage-gate.py` for per-file
   coverage of this repository's sources.
 - `takoctl`: `mitts test --manifest-path takoctl/Cargo.toml`.
-- Apps: `scripts/selftest-macapp.sh` drives the real macOS app;
+- App: `scripts/selftest-macapp.sh` drives the real macOS app;
   `scripts/e2e-macapp.sh` and `scripts/e2e-persist.sh` run its end-to-end
-  and session-persistence scenarios; `scripts/simtest.py` runs iOS scenarios
-  and an XCUITest walkthrough in the simulator against local SSH servers, and
-  `scripts/ios-coverage-gate.py` reads the iOS app's coverage from that
-  walkthrough; `macos_uitests/` holds the macOS XCUITest suite.
+  and session-persistence scenarios; `macos_uitests/` holds the XCUITest
+  suite.
 - `scripts/ci.sh` runs all of the above on a separate test Mac through
   `scripts/mac-remote.sh`, holding the covered Swift directories to 80% line
   coverage. This is the test gate; the GitHub Actions workflow packages macOS

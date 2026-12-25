@@ -60,9 +60,6 @@ exit "$HOOK_TEST_MOTION"
         self.assertEqual((code, calls), (0, ["motion"]), output)
         self.assertNotIn("mutants running", output)
 
-    def test_phone_app_changes_run_the_motion_gate_only(self):
-        self.assertEqual(self.run_hook("swift/Sources/iOSApp/TerminalScreen.swift")[:2], (0, ["motion"]))
-
     def test_failed_motion_blocks_the_push(self):
         self.assertEqual(self.run_hook("swift/Sources/TakoApp/Features/Sidebar/Row.swift", motion=7)[:2],
                          (7, ["motion"]))

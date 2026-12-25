@@ -175,7 +175,7 @@ struct MotionSpecLedgerTests {
              "testATimerReplacedMeanwhileChangesNothing", "testHeldOutputKeepsThePhaseAndTheChainGoesOn",
              "testTheIOSCursorIsLitFor720msThenOutFor480ms"),
         notBuilt(mobile, "шит «Новая сессия»: появление 300ms spring (damping 0.85)",
-                 because: "the phone shows it as the system sheet, whose spring iOS sets"),
+                 because: "the iPhone app is no longer part of this repository"),
         notBuilt(mobile, "iOS: тот же краб в шапке сессии; в списке сессий — вместо цветной точки",
                  because: "Alex, 2026-10-20: the crab is replaced by the 1b ring; the page is out of date"),
     ]

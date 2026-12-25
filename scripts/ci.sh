@@ -16,9 +16,9 @@
 #
 # Test-only stages (no coverage or clippy gate): cli-tests,
 # python-tests, swift-tests, macapp-tests, prebuilt-build (one shared app build;
-# TAKO_PREBUILT_DIR makes macapp-, macapp-e2e- and persist-e2e-tests use it), ios-unit-tests,
+# TAKO_PREBUILT_DIR makes macapp-, macapp-e2e- and persist-e2e-tests use it),
 # macos-ui-build (the UI runner and host once; TAKO_UI_PRODUCTS makes macos-ui-tests run them), macos-ui-tests,
-# macapp-e2e-tests, persist-e2e-tests, ios-simtest. They retain full
+# macapp-e2e-tests, persist-e2e-tests. They retain full
 # logs under target/ci-logs, reject empty runs, and show hardware skips.
 # They do not replace the full LAN gates or produce release artifacts.
 #
@@ -34,8 +34,7 @@
 #   swift    the Swift package under its gate (TakoKit, the shim and the app
 #            directories covered so far, every file >= 80%)
 #   apps     build Tako.app, run its self-test and drive it with real input
-#            (scripts/e2e-macapp.sh), the iOS scenarios and walkthrough, and
-#            the iOS app under its gate
+#            (scripts/e2e-macapp.sh)
 #   persist  run the complete session persistence suite (scripts/e2e-persist.sh)
 #   uitest   run the XCUITest accessibility and UI test suite (scripts/uitest.sh)
 set -euo pipefail
@@ -80,21 +79,8 @@ ci_app_build() {
     fi
 }
 
-ci_simulator_name() {
-    xcrun simctl list devices available --json | python3 -c '
-import json, sys
-for runtime, devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=True):
-    if ".iOS-" in runtime:
-        for device in devices:
-            if device.get("isAvailable") and device["name"].startswith("iPhone"):
-                print(device["name"])
-                sys.exit(0)
-sys.exit("FAIL: no available iPhone simulator")
-'
-}
-
 ci_test_stage() {
-    local stage="$1" result_dir destination device_id mode
+    local stage="$1" result_dir mode
     # Each standard hosted arm64 VM has 7 GB. Bound compiler/test fan-out;
     # swiftc is called directly by the native app builder, outside SwiftPM.
     export CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
@@ -249,50 +235,6 @@ PY
                     --log "target/ci-logs/$stage.log"
             fi
             ;;
-        ios-simtest)
-            python3 scripts/app_locations.py check-source "$stage"
-            export TAKO_SIM_DEVICE="${TAKO_SIM_DEVICE:-$(ci_simulator_name)}"
-            ci_logged "$stage" python3 scripts/simtest.py
-            ci_require "$stage" '\[simtest\] [1-9][0-9]*/[1-9][0-9]* scenarios passed'
-            ci_logged ios-coverage python3 scripts/ios-coverage-gate.py
-            ci_require ios-coverage '^ok +[0-9]'
-            ;;
-        ios-unit-tests)
-            # This Xcode project takes TakoCoreUI from the pinned tako-core
-            # package; xcodebuild resolves and checks it.
-            python3 scripts/app_locations.py check-source "$stage"
-            ./scripts/ios-project.sh
-            if [ -n "${TAKO_SIM_DEVICE:-}" ]; then
-                destination="platform=iOS Simulator,name=$TAKO_SIM_DEVICE"
-            else
-                # Hosted image device names change; select an available iPhone
-                # by UUID, without relying on a developer's personal simulator.
-                device_id=$(xcrun simctl list devices available --json | python3 -c '
-import json, sys
-devices = json.load(sys.stdin)["devices"]
-for runtime, phones in sorted(devices.items(), reverse=True):
-    if ".iOS-" in runtime:
-        for phone in phones:
-            if phone.get("isAvailable") and phone["name"].startswith("iPhone"):
-                print(phone["udid"])
-                sys.exit(0)
-sys.exit("FAIL: no available iPhone simulator")
-')
-                destination="platform=iOS Simulator,id=$device_id"
-            fi
-            echo "== iOS unit destination: $destination"
-            ios_derived="$(python3 scripts/app_locations.py dir ci-ios-derived)"
-            python3 scripts/app_locations.py check-app "$ios_derived"
-            result_dir=$(mktemp -d target/ci-ios.XXXXXX)
-            ci_logged "$stage" xcodebuild test -project ios/TakoCore.xcodeproj -onlyUsePackageVersionsFromResolvedFile \
-                -scheme TakoCore -configuration Debug -jobs 2 \
-                -destination "$destination" \
-                -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
-                -derivedDataPath "$ios_derived" -resultBundlePath "$result_dir/tests.xcresult" \
-                -only-testing:TakoCoreUnitTests CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM=
-            ci_require "$stage" 'Test Case .* passed'
-            ci_require "$stage" '\*\* TEST SUCCEEDED \*\*'
-            ;;
         macos-ui-build)
             # The UI test runner and its host built once, for the shards of
             # macos-ui-tests to run without building (TAKO_UI_PRODUCTS).
@@ -401,10 +343,10 @@ sys.exit("FAIL: no available iPhone simulator")
 }
 
 script=$'set -euo pipefail\n'
-script+="$(declare -f ci_logged ci_require ci_app_build ci_simulator_name ci_test_stage)"
+script+="$(declare -f ci_logged ci_require ci_app_build ci_test_stage)"
 for stage in "${stages[@]}"; do
     case "$stage" in
-        prebuilt-build|macapp-e2e-shard|cli-tests|python-tests|swift-tests|macapp-tests|ios-unit-tests|macos-ui-build|macos-ui-tests|macapp-e2e-tests|persist-e2e-tests|ios-simtest)
+        prebuilt-build|macapp-e2e-shard|cli-tests|python-tests|swift-tests|macapp-tests|macos-ui-build|macos-ui-tests|macapp-e2e-tests|persist-e2e-tests)
             script+=$'\n'
             script+="ci_test_stage $stage" ;;
         cli) script+="
@@ -427,9 +369,7 @@ python3 scripts/app_locations.py check-source apps
 E2E_APP_DIR=\$(python3 scripts/app_locations.py dir macapp-e2e)
 TAKO_BUNDLE_ID=com.tako-core.terminal.e2e TAKO_APP_DIR=\"\$E2E_APP_DIR\" python3 scripts/build-macapp.py
 APP=\"\$E2E_APP_DIR/Tako.app\" ./scripts/selftest-macapp.sh
-APP=\"\$E2E_APP_DIR/Tako.app\" ./scripts/e2e-macapp.sh
-python3 scripts/simtest.py
-python3 scripts/ios-coverage-gate.py" ;;
+APP=\"\$E2E_APP_DIR/Tako.app\" ./scripts/e2e-macapp.sh" ;;
         persist) script+="
 echo '== persist'
 ./scripts/e2e-persist.sh" ;;

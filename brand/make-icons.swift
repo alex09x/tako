@@ -45,13 +45,10 @@ struct Style {
     let bottom: NSColor
     let body: NSColor
     let claw: NSColor
-    let squircle: Bool      // macOS sits on a rounded plate; iOS is masked by the system
 }
 
 let macOS = Style(top: color("#2A211B"), bottom: color("#120F0D"),
-                  body: color("#F4581C"), claw: color("#FF7A3D"), squircle: true)
-let iOS = Style(top: color("#FF7A3D"), bottom: color("#C23E0E"),
-                body: color("#FAF7F2"), claw: color("#FAF7F2"), squircle: false)
+                  body: color("#F4581C"), claw: color("#FF7A3D"))
 
 func draw(size: Int, style: Style) -> Data {
     let px = CGFloat(size)
@@ -59,9 +56,9 @@ func draw(size: Int, style: Style) -> Data {
     image.lockFocus()
     let ctx = NSGraphicsContext.current!.cgContext
 
-    let inset: CGFloat = style.squircle ? px * 0.09 : 0
+    let inset = px * 0.09
     let plate = CGRect(x: inset, y: inset, width: px - inset * 2, height: px - inset * 2)
-    let radius = style.squircle ? plate.width * 0.2237 : 0
+    let radius = plate.width * 0.2237
     ctx.saveGState()
     ctx.addPath(CGPath(roundedRect: plate, cornerWidth: radius, cornerHeight: radius,
                        transform: nil))
@@ -141,33 +138,16 @@ func draw(size: Int, style: Style) -> Data {
     image.draw(in: CGRect(x: 0, y: 0, width: px, height: px))
     backdrop.unlockFocus()
 
+    // The plate is a squircle, so its corners have to stay transparent.
     let rep = NSBitmapImageRep(data: backdrop.tiffRepresentation!)!
-    // The macOS plate is a squircle, so its corners have to stay transparent.
-    guard !style.squircle else {
-        return rep.representation(using: .png, properties: [:])!
-    }
-
-    // An iOS icon fills its square and the system applies the mask, so every
-    // pixel here is already opaque -- but App Store Connect rejects an app
-    // icon that merely *has* an alpha channel, so the pixels are copied into
-    // a bitmap that does not have one.
-    let opaque = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size,
-        bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false, isPlanar: false,
-        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: opaque)
-    backdrop.draw(in: CGRect(x: 0, y: 0, width: px, height: px))
-    NSGraphicsContext.restoreGraphicsState()
-    return opaque.representation(using: .png, properties: [:])!
+    return rep.representation(using: .png, properties: [:])!
 }
 
 let fm = FileManager.default
-for (dir, style) in [("brand/out/macos", macOS), ("brand/out/ios", iOS)] {
-    try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
-    for size in [16, 32, 64, 128, 256, 512, 1024] {
-        let png = draw(size: size, style: style)
-        try png.write(to: URL(fileURLWithPath: "\(dir)/icon_\(size).png"))
-    }
+let dir = "brand/out/macos"
+try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
+for size in [16, 32, 64, 128, 256, 512, 1024] {
+    let png = draw(size: size, style: macOS)
+    try png.write(to: URL(fileURLWithPath: "\(dir)/icon_\(size).png"))
 }
 print("icons written")

@@ -3,7 +3,6 @@
 A native macOS terminal with a permanent session sidebar and a canvas for tiled and floating panes. Its Rust engine and Metal renderer live in [tako-core](https://github.com/alex09x/tako-core), also available there as the TakoCoreUI Swift SDK for macOS and iOS.
 
 [![macOS 14+](https://img.shields.io/badge/macOS-14.0%2B-blue.svg)](https://apple.com/macos)
-[![iOS 17+](https://img.shields.io/badge/iOS-17.0%2B-green.svg)](https://apple.com/ios)
 [![Rust](https://img.shields.io/badge/Rust-1.88%2B-orange.svg)](https://rust-lang.org)
 [![Metal](https://img.shields.io/badge/Renderer-Metal-purple.svg)](https://developer.apple.com/metal/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -170,9 +169,7 @@ Tako is a full local terminal on macOS. It runs shells and terminal jobs on-devi
 
 ### iOS
 
-Tako on iOS is not a standalone local terminal environment. The iOS app is designed around SSH sessions to a remote host because iOS does not allow the local shell execution model used by the macOS app. If you are expecting an iPhone or iPad app that runs a local shell on-device, that is not what this project provides.
-
-The iOS surface is a terminal client for remote access.
+The iPhone app is no longer part of this repository. [v0.4.0](https://github.com/alex09x/tako/tree/v0.4.0) is the last release with its sources. [tako-core](https://github.com/alex09x/tako-core) has the parts for an app of your own: the terminal view for iOS, the SSH transport and the client for [remote sessions](docs/remote-sessions.md).
 
 ---
 
