@@ -131,19 +131,21 @@ struct LocalSessionShellsTests {
         let shell = try terminal("/bin/cat")
         let panes = (0..<3).map { pane("work\($0)") }
         defer { shell.terminate(); panes.forEach { $0.close() } }
-        var looks = 0
+        /// Which panes have their shell when somebody looks again.
+        var found: [[Bool]] = []
         let shells = shells {
-            looks += 1
+            found.append(panes.map { $0.sessionShellPID == shell.child })
+            let look = found.count
             // The server starts, and the last session is there after the others.
-            guard looks > 1 else { throw Unavailable() }
-            return try (0..<looks).map { try sessionRow("work\($0)", pid: Int(shell.child), ended: looks == 2 && $0 == 1) }
+            guard look > 1 else { throw Unavailable() }
+            return try (0..<look).map { try sessionRow("work\($0)", pid: Int(shell.child), ended: look == 2 && $0 == 1) }
         }
         panes.forEach { shells.find(for: $0) }
-        await waitAsync { panes.contains { $0.sessionShellPID != nil } }
-        #expect(panes.map { $0.sessionShellPID == shell.child } == [true, false, false], "one has ended, one is not there")
-        #expect(looks == 2)
         await waitAsync { panes[2].sessionShellPID != nil }
-        #expect(panes.allSatisfy { $0.sessionShellPID == shell.child } && looks == 3)
+        #expect(panes.allSatisfy { $0.sessionShellPID == shell.child })
+        #expect(found == [[false, false, false], [false, false, false], [true, false, false]],
+                "after the second look one has ended, and one is not there")
+        withExtendedLifetime(shells) {}
     }
 
     @Test func nobodyLooksWithoutNeed() async throws {
