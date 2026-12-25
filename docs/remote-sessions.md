@@ -24,7 +24,8 @@ attach directly. A pane that you close leaves its session running. Choose
 **+ → Resume Local Session…** to get it back. Use `exit` in the shell to end
 it. The program in a pane gets every key, Ctrl+backslash included.
 
-Brokers advertising `layout.v1` persist their layout in ~/.tako-layout/layout.json.
+Brokers advertising `layout.v1` persist their layout in ~/.tako-layout/layout.json,
+or in the directory that `TAKO_SERVER_DIR` names.
 Use `tako --json server layout get` locally or `tako --json remote layout HOST get`
 over SSH. Each broker gets its own part of the tree, including window frames,
 tab order, split ratios, pane rectangles, stacking, focus and minimize shelf.
@@ -85,10 +86,11 @@ command line, `tako server probe HOST` says what is there and
 
 - The new files are uploaded, checked and tried before anything changes. If a
   step fails, the old ones stay.
-- The server there is restarted. Sessions keep running, and open terminals
-  reconnect by themselves. A server that runs as a
-  [login service](#optional-login-services) stays one. If your connection
-  breaks before that, update once more.
+- The server there is restarted. Sessions keep running, and the panes of Tako
+  reconnect by themselves. On the command line `tako remote view` does the same,
+  `tako remote attach` only with `--reconnect`, and `tako remote run` never. A
+  server that runs as a [login service](#optional-login-services) stays one. If
+  your connection breaks before that, update once more.
 - Tools that are newer than the ones this Tako brings are left alone, and so is
   a link in `~/.local/bin`.
 
@@ -106,12 +108,13 @@ or that is no longer there, waits for Return too. A clean shell exit closes
 its client.
 
 When a connection breaks, the client comes back by itself and shows the output
-it has missed. It gives up after about half a minute, and Return reconnects. A
-pane that was watching comes back watching. A connection that only goes silent
-is noticed after about 15 seconds, and what you type until then does not reach
-the program. A host with an older Tako Server can take your own lost connection
-for another client until it notices the break. After an update of its tools the
-session is free again.
+it has missed, or draws the whole screen again. It gives up after five tries,
+which take half a minute or longer, and Return reconnects. A pane that was
+watching comes back watching. A connection that only goes silent is noticed
+after about 15 seconds. What you type until then may or may not reach the
+program, so look at the screen before you type it again. A host with an older
+Tako Server can take your own lost connection for another client until it
+notices the break. After an update of its tools the session is free again.
 
 In Settings → Interface → Sidebar, choose a remote server icon. The config key
 is `sidebar-server-icon`. Choices are `rack` (default), `terminal`, `cloud`,
@@ -125,8 +128,8 @@ is `sidebar-server-icon`. Choices are `rack` (default), `terminal`, `cloud`,
   no PTY. User input and program arguments travel as data.
 - A per-user Rust broker serves a private Unix socket. The SSH process connects
   to it and relays frames over stdin and stdout. A client connection can carry
-  many independently numbered streams. The broker must never share a user
-  namespace with the GUI's persistent panes or a different machine.
+  many independently numbered streams. The broker must never share its directory
+  with the older persistent panes of the app or with a different machine.
 - One existing tako-session daemon per shell owns the PTY and terminal state.
   The broker discovers live sockets. It speaks protocol 4 with them, and
   protocol 3 with the runtimes of older versions, which stays frozen. The
@@ -170,7 +173,9 @@ implemented subset.
 
 ## Getting started
 
-Use Tako 0.2.7 or later. Replace `build-mac` with a working SSH host alias.
+Use Tako 0.4.0 or later for this walkthrough. Watching also needs updated tools
+on the host and a session that was started with them. Replace `build-mac` with a
+working SSH host alias.
 The macOS launcher forwards commands to its sibling takoctl. With no arguments
 it still opens the app. Existing takoctl scripts and +actions continue to work.
 
@@ -182,9 +187,12 @@ tako remote list build-mac
 tako remote attach build-mac compile --reconnect
 tako remote view build-mac compile
 tako remote snapshot build-mac compile
+tako remote close build-mac compile
 tako remote run build-mac review --cwd /Users/me/project -- codex
-tako remote close build-mac review
 ```
+
+`attach` and `view` hold the terminal until you leave with Ctrl+backslash. A
+session made with `run` ends with its program, so there is nothing to close.
 
 The app builds against the published Rust and Swift clients from TakoCore 0.4.0.
 The builder verifies its three host archives against `packaging/remote-tools.json`
@@ -211,8 +219,8 @@ On either host use `tako session create NAME`, `tako session list`,
 `tako session snapshot NAME` and `tako session close NAME`. On a host with a
 separate Tako.app launcher, `~/.local/bin/tako` selects the installed
 standalone CLI explicitly.
-Use `tako server start|status|stop` for the local broker. A request starts
-the broker if it is down. Stopping it disconnects clients but leaves shells
+Use `tako server start|status|stop` for the local broker. Every other request
+starts the broker if it is down. Stopping it disconnects clients but leaves shells
 alive. A snapshot is plain text, limited to 174762 UTF-8 bytes.
 
 Open the **+** menu at the top of the session sidebar.
@@ -229,8 +237,9 @@ are absent, the dialog offers the matching package. Cancel leaves the host
 unchanged. A partial installation or an SSH failure does not trigger an install.
 The remote session list appears only after the server answers a TRP handshake
 and reports an available runtime. Use **Manage Servers** to disconnect or
-forget an address. Disconnect detaches every client for that host, including
-minimized panes. The panes stay in their original layout with input disabled.
+forget an address. Disconnect detaches every pane of this app for that host,
+minimized ones included. Other clients stay. The panes stay in their original
+layout with input disabled.
 The remote shells keep running. The disconnected state survives relaunch.
 Choose **Connect** to resume the same sessions after an identity check.
 
@@ -261,10 +270,11 @@ the command line. The SSH master stays available for 30 seconds after the
 last channel closes. The SSH server can limit simultaneous channels.
 The command `tako connect HOST` lists sessions and adding NAME attaches.
 
-## TRP 1
+## The protocol
 
-Read the [wire specification](https://takocore.com/trp/) and the
-[SDK guide](https://github.com/alex09x/tako-core/tree/v0.4.0/remote).
+Tako speaks the Terminal Remote Protocol, TRP 1 for short. Read the
+[specification](https://github.com/alex09x/tako-core/blob/main/docs/draft-panasenko-terminal-remote-protocol-00.md)
+and the [SDK guide](https://github.com/alex09x/tako-core/tree/v0.4.0/remote).
 
 SSH runs a fixed command, `exec "$HOME/.local/bin/tako" server connect`.
 Every frame begins with ASCII TR1, one byte of kind, a big-endian u32 stream
@@ -275,15 +285,22 @@ dimensions. Start with hello and params.version 1. Use numeric request IDs,
 stream zero for control and unique nonzero IDs for up to 32 concurrent
 attachments. Methods include session.list, session.create, session.info,
 session.attach, session.run, session.signal, session.snapshot, session.close
-and server.stop. A run uses the attach stream with argv, cwd and size. Its
-final END frame returns one exit-status byte to the original client.
-The CLI opens one TRP connection per invocation. A single connection supports
-multiple streams. Detach by ending a stream. Reconnect verifies PID and
-creation time on the same runtime socket before initializing a new stream.
-Client and server agree on extensions in hello. With `attach.resume` a client
-continues at the byte where its connection broke. `session.view` adds viewers,
-and `attach.takeover` hands the keyboard over. The client says how many typed
-bytes the program did not get. It types them again only with `--resend`.
+and server.stop. A run uses the attach stream with argv, cwd and size. When the
+program ends, the final END frame brings one exit-status byte to the original
+client. After a detach or a takeover it can be empty.
+The CLI opens one TRP connection per invocation, and a new one for each try to
+reconnect. A single connection supports multiple streams. Detach by ending a
+stream. A client that reconnects names the session by its ID, and the server
+checks that before it opens the new stream. For a session that has no ID the
+client sends the process ID and the creation time, which a server that lists
+`attach.identity` checks in the same way.
+
+Client and server agree on extensions in hello. `attach.resume` is for returning
+after a break, `session.view` adds viewers, and `attach.takeover` hands the
+keyboard over. [Remote panes on relaunch](#remote-panes-on-relaunch) tells what a
+break means for the screen. On the command line, keys that the session's terminal
+has not taken are typed again only with `--reconnect --resend`, and only if no
+other client had the keyboard in the meantime.
 
 The per-session host process parses terminal output into a screen and
 scrollback while detached. On attach it serializes its terminal state as VT
@@ -326,11 +343,12 @@ Use `"$TAKO_REMOTE_CLI" agent event EVENT` inside a session to test the flow.
 | interrupt, session_end | idle | clear |
 
 The broker writes both labels together and forwards a combined event to
-the attached client. The local client alone chooses the destination pane.
+the attached clients, viewers included. The local client alone chooses the
+destination pane.
 The hook never grants permission or sends an answer. Notifications and
 detail text are transient. Reconnecting recovers the last status and progress.
-Interactive approval forwarding, remote plugin execution, automatic service
-registration and adoption of existing app panes remain future work.
+Interactive approval forwarding, remote plugin execution, automatic registration
+of a login service on a host and adoption of existing app panes remain future work.
 
 ## Optional login services
 

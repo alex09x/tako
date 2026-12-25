@@ -29,21 +29,25 @@ Open the newly installed **Tako.app** from Applications (or your Homebrew `--app
 ## Remote sessions
 
 Open **+ → Add Remote Server…** in the sidebar. Choose a saved session or use
-**+** beside a connected host to start a shell. When you add a server again,
-Tako restores its saved tabs and splits in the current window. **Disconnect** keeps the panes on
-this Mac. **Forget Only** removes them and leaves the remote processes running.
+**+** beside a connected host to start a shell. When you add a server again and
+none of its panes is open here, Tako restores its saved tabs and splits in the
+current window. **Disconnect** keeps the panes on this Mac. **Forget Only**
+removes them and leaves the remote processes running.
 To end all Tako sessions for the account, choose **End Sessions…** and check
 the host and session count before confirming.
 
 If another client has a session, you can watch it live or take it over. A pane
-that lost its connection comes back with the output it has missed.
+that lost its connection comes back with the output it has missed, or draws its
+screen again. Watching and taking over need version 0.4.0 or later of Tako here
+and of the tools on the host, and a session that was started with them.
 
 The [Tako Remote guide](docs/remote-sessions.md) covers the unified `tako`
 command, Linux and Mac hosts, SSH transport, session persistence and benchmarks.
 Tako uses [TakoCore 0.4.0](https://github.com/alex09x/tako-core/releases/tag/v0.4.0).
 The macOS app includes the server and matching host tools for Apple silicon
-and Linux (x86_64 and arm64). See the [TRP 1 specification](https://takocore.com/trp/)
-for the wire format and examples. Remote commands require Tako 0.2.7 or later.
+and Linux (x86_64 and arm64). They speak the
+[Terminal Remote Protocol](https://github.com/alex09x/tako-core/blob/main/docs/draft-panasenko-terminal-remote-protocol-00.md), TRP 1 for short, for which
+anyone can write a client or a server. Remote commands require Tako 0.2.7 or later.
 
 ## Plugins for macOS
 
