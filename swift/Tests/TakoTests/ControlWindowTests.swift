@@ -169,6 +169,31 @@ struct ControlWindowTests {
         #expect(pane.pty === pty && pty.alive, "the process is untouched")
     }
 
+    /// The question goes away before the windows do, and Tako is busy just then.
+    @Test func aYesClosesTheWindowAndIsReportedAsClosed() async throws {
+        let previous = TerminalController.system
+        TerminalController.system = TerminalTestSupport.injectedWindowSystem()
+        defer { TerminalController.system = previous }
+        let (keep, keepWindow) = TerminalTestSupport.loaded()
+        defer { keepWindow.close(); TerminalTestSupport.tearDown(keep, keepWindow) }
+        let (controller, window) = TerminalTestSupport.loaded()
+        defer { TerminalTestSupport.tearDown(controller, window) }
+        controller.showWindow(nil)
+        let pane = try #require(controller.surfaceTree.first)
+        pane.confirmCloseSurface = .always
+        pane.pty = PTY(cols: 80, rows: 24, workingDirectory: NSTemporaryDirectory(), program: ["/bin/sleep", "60"])
+        defer { pane.pty?.terminate() }
+        let answer = Task { await close(panes(controller)) }
+        for _ in 0..<200 where TerminalDialogView.pending(in: window) == nil { try await Task.sleep(for: .milliseconds(10)) }
+        // Until the first look is due.
+        Thread.sleep(forTimeInterval: 0.3)
+        #expect(TerminalDialogView.pending(in: window)?.press("Close") == true)
+        let replies = await answer.value
+        #expect(replies.count == 1, "exactly one answer")
+        #expect(replies.first.flatMap(result)?["state"]?.string == "closed")
+        #expect(!window.isVisible)
+    }
+
     /// Sends `window close` and collects every answer for a while.
     private func close(_ all: [ControlCommands.Pane], force: Bool = false) async -> [ControlResponse] {
         final class Replies: @unchecked Sendable { var all: [ControlResponse] = [] }

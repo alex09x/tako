@@ -168,7 +168,7 @@ enum ControlLayout {
             reply(.ok(result))
         }
         func exists() -> Bool { ControlCommands.panes().contains { $0.surface.id == id } }
-        func check() {
+        func check(again: Bool = false) {
             if !exists() { return answer("closed") }
             // The question is a dialog drawn in the window, or a sheet.
             let dialog = TerminalDialogView.pending(in: window)
@@ -185,6 +185,9 @@ enum ControlLayout {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { check() }
                 return
             }
+            // A yes takes the question away at once and the pane on the next turn.
+            // This look can be between the two.
+            guard again else { return DispatchQueue.main.async { check(again: true) } }
             answer("cancelled")
         }
         // The question, when there is one, goes up on the next turn.

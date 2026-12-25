@@ -55,4 +55,26 @@ struct ControlCloseWithdrawTests {
         #expect(TerminalDialogView.pending(in: window) == nil, "the question stayed up after takoctl was told")
         #expect(controller.surfaceTree.contains(surface), "the pane closed")
     }
+
+    /// A yes takes the question away at once, and the pane with the next turn of the
+    /// main thread. If that was busy, takoctl's look at both comes between the two.
+    @Test func aYesIsReportedAsClosedAlsoByABusyTako() async throws {
+        let (controller, window) = TerminalTestSupport.loaded()
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil); TerminalTestSupport.tearDown(controller, window) }
+        let kept = try #require(controller.surfaceTree.first)
+        let surface = try #require(controller.newSplit(at: kept, direction: .right))
+        SubagentHierarchyStore.shared.registerChild(childId: UUID(), parentId: surface.id)
+        defer { SubagentHierarchyStore.shared.unregister(paneId: surface.id) }
+
+        let reply = Reply()
+        ControlLayout.close(surface) { reply.set($0) }
+        for _ in 0..<200 where TerminalDialogView.pending(in: window) == nil { try await Task.sleep(nanoseconds: 10_000_000) }
+        // Until the first look is due.
+        Thread.sleep(forTimeInterval: 0.3)
+        #expect(TerminalDialogView.pending(in: window)?.press("Close") == true)
+        for _ in 0..<100 where reply.response == nil { try await Task.sleep(nanoseconds: 20_000_000) }
+        #expect(reply.state == "closed", "got \(String(describing: reply.response))")
+        #expect(Array(controller.surfaceTree) == [kept])
+    }
 }

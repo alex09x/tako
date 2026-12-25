@@ -57,11 +57,16 @@ extension ControlCommands {
         }
         shown.closeWindow(nil)
         let deadline = Date().addingTimeInterval(ControlLayout.closeWait)
-        func check() {
+        func check(again: Bool = false) {
             guard !closing.done else { return answer("closed") }
             let dialog = tabs.lazy.compactMap { TerminalDialogView.pending(in: $0) }.first
             let sheet = tabs.lazy.compactMap(\.attachedSheet).first
-            guard dialog != nil || sheet != nil else { return answer("cancelled") }
+            guard dialog != nil || sheet != nil else {
+                // A yes takes the question away at once and the windows on the next
+                // turn. This look can be between the two.
+                guard again else { return DispatchQueue.main.async { check(again: true) } }
+                return answer("cancelled")
+            }
             guard Date() < deadline else {
                 if let dialog { dialog.withdraw() } else if let sheet { sheet.sheetParent?.endSheet(sheet, returnCode: .abort) }
                 DispatchQueue.main.async { answer(closing.done ? "closed" : "cancelled") }
